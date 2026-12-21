@@ -86,6 +86,58 @@ def test_sportapi():
         "message": "Conexión con SportAPI funcionando."
     }
 
+@app.get('/api/team/{slug}/last12')
+def team_last12(slug: str):
+    key = os.getenv("SPORTAPI_KEY")
+
+    if not key:
+        raise HTTPException(status_code=500, detail="Falta SPORTAPI_KEY")
+
+    slug = slug.strip().lower()
+
+    if not slug or any(
+        not (c.isalnum() or c == "-") for c in slug
+    ):
+        raise HTTPException(status_code=400, detail="Nombre de equipo no válido")
+
+    req = Request(
+        f"https://sportapi.ai/api/teams/slug/{slug}",
+        headers={"X-Api-Key": key}
+    )
+
+    try:
+        with urlopen(req, timeout=20) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        raise HTTPException(status_code=error.code, detail="Error de SportAPI")
+    except URLError:
+        raise HTTPException(status_code=502, detail="No se pudo conectar")
+
+    if not result.get("success"):
+        raise HTTPException(status_code=404, detail="Equipo no encontrado")
+
+    matches = result.get("results", [])
+
+    finished = [
+        m for m in matches
+        if m.get("status") in ("FT", "AET", "PENS")
+        and m.get("home_score") is not None
+        and m.get("away_score") is not None
+    ]
+
+    finished.sort(key=lambda m: m.get("date", ""), reverse=True)
+    last12 = finished[:12]
+
+    if not last12:
+        raise HTTPException(status_code=404, detail="No hay resultados disponibles")
+
+    return {
+        "team": result.get("team", {}).get("name", slug),
+        "matches_found": len(last12),
+        "matches": last12,
+        "message": "Se muestran los resultados disponibles; pueden ser menos de 12."
+    }
+
 @app.post('/api/analyze')
 def analyze(data: MatchInput):
     if data.home_team.strip().lower() == data.away_team.strip().lower():
