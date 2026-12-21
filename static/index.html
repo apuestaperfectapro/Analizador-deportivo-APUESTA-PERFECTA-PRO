@@ -1,1 +1,150 @@
 
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APUESTA PERFECTA PRO</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial;background:#101827;color:white;margin:0;padding:16px}
+h1{text-align:center;color:#34d399;font-size:25px}
+h2{color:#34d399;font-size:19px}
+.card{background:#1e293b;padding:16px;border-radius:12px;margin:14px 0}
+input{width:100%;padding:12px;margin:7px 0 14px;border-radius:7px;border:0;font-size:16px}
+button{background:#059669;color:white;border:0;padding:15px;width:100%;border-radius:8px;font-size:17px;font-weight:bold}
+.result{font-size:16px;line-height:2}
+strong{color:#34d399}
+hr{border:1px solid #475569;margin:18px 0}
+</style>
+</head>
+<body>
+
+<h1>⚽ APUESTA PERFECTA PRO</h1>
+<p style="text-align:center">ANALIZADOR DEPORTIVO - MODELO POISSON</p>
+
+<div class="card">
+<h2>🏠 EQUIPO LOCAL</h2>
+<input id="local" placeholder="Nombre del equipo local">
+<label>Goles a favor por partido</label>
+<input id="gfL" type="number" step="0.01" value="1.5">
+<label>Goles en contra por partido</label>
+<input id="gcL" type="number" step="0.01" value="1.0">
+</div>
+
+<div class="card">
+<h2>✈️ EQUIPO VISITANTE</h2>
+<input id="visitante" placeholder="Nombre del visitante">
+<label>Goles a favor por partido</label>
+<input id="gfV" type="number" step="0.01" value="1.2">
+<label>Goles en contra por partido</label>
+<input id="gcV" type="number" step="0.01" value="1.3">
+</div>
+
+<button onclick="analizar()">📊 ANALIZAR PARTIDO</button>
+
+<div class="card" id="resultado">
+<h2>RESULTADOS</h2>
+Los resultados aparecerán aquí.
+</div>
+
+<script>
+function factorial(n){
+let r=1;
+for(let i=2;i<=n;i++)r*=i;
+return r;
+}
+
+function poisson(k,l){
+return Math.exp(-l)*Math.pow(l,k)/factorial(k);
+}
+
+function analizar(){
+
+let nombreL=document.getElementById("local").value||"Local";
+let nombreV=document.getElementById("visitante").value||"Visitante";
+
+let gfL=Number(document.getElementById("gfL").value);
+let gcL=Number(document.getElementById("gcL").value);
+let gfV=Number(document.getElementById("gfV").value);
+let gcV=Number(document.getElementById("gcV").value);
+
+if([gfL,gcL,gfV,gcV].some(x=>!Number.isFinite(x)||x<0||x>15)){
+alert("Introduce promedios válidos entre 0 y 15");
+return;
+}
+
+let lL=(gfL+gcV)/2;
+let lV=(gfV+gcL)/2;
+
+let pL=0,pE=0,pV=0,btts=0,over=0;
+let marcadores=[];
+
+for(let i=0;i<=10;i++){
+for(let j=0;j<=10;j++){
+
+let p=poisson(i,lL)*poisson(j,lV);
+
+if(i>j)pL+=p;
+else if(i===j)pE+=p;
+else pV+=p;
+
+if(i>0&&j>0)btts+=p;
+if(i+j>=3)over+=p;
+
+marcadores.push({i,j,p});
+}
+}
+
+marcadores.sort((a,b)=>b.p-a.p);
+
+const pct=x=>(x*100).toFixed(2)+"%";
+
+document.getElementById("resultado").innerHTML=`
+
+<h2>📊 RESULTADOS POISSON</h2>
+
+<p><strong>${nombreL}</strong> vs <strong>${nombreV}</strong></p>
+
+<p>Goles esperados local: <strong>${lL.toFixed(2)}</strong></p>
+<p>Goles esperados visitante: <strong>${lV.toFixed(2)}</strong></p>
+
+<hr>
+<h2>VICTORIA 1X2</h2>
+
+<div class="result">
+Victoria local (1): <strong>${pct(pL)}</strong><br>
+Empate (X): <strong>${pct(pE)}</strong><br>
+Victoria visitante (2): <strong>${pct(pV)}</strong>
+</div>
+
+<hr>
+<h2>MERCADOS DE GOLES</h2>
+
+<div class="result">
+Ambos anotan: <strong>${pct(btts)}</strong><br>
+Ambos no anotan: <strong>${pct(1-btts)}</strong><br>
+Más de 2.5 goles: <strong>${pct(over)}</strong><br>
+Menos de 2.5 goles: <strong>${pct(1-over)}</strong>
+</div>
+
+<hr>
+<h2>⚽ MARCADORES MÁS PROBABLES</h2>
+
+<div class="result">
+${marcadores.slice(0,5).map(m=>
+nombreL+" "+m.i+" - "+m.j+" "+nombreV+
+": <strong>"+pct(m.p)+"</strong>"
+).join("<br>")}
+</div>
+
+<p style="color:#94a3b8;font-size:12px">
+Modelo matemático orientativo. No garantiza resultados.
+</p>
+`;
+}
+</script>
+
+</body>
+</html>
+
