@@ -5,6 +5,11 @@ from pydantic import BaseModel, Field
 from math import exp, factorial
 from pathlib import Path
 
+import os
+import json
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+
 BASE = Path(__file__).resolve().parent
 app = FastAPI(title="APUESTA PERFECTA PRO", version="0.2.0")
 app.mount('/static', StaticFiles(directory=BASE / 'static'), name='static')
