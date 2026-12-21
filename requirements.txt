@@ -1,1 +1,2 @@
-fastapi==0.115.6\nuvicorn[standard]==0.34.0\n
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
