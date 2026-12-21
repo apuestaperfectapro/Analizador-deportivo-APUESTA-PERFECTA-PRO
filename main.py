@@ -35,6 +35,57 @@ def home():
 def health():
     return {"status": "ok", "app": "APUESTA PERFECTA PRO", "version": "0.2.0"}
 
+@app.get('/api/sportapi/test')
+def test_sportapi():
+    key = os.getenv("SPORTAPI_KEY")
+
+    if not key:
+        raise HTTPException(
+            status_code=500,
+            detail="Falta configurar SPORTAPI_KEY en Render."
+        )
+
+    req = Request(
+        "https://sportapi.ai/api/leagues",
+        headers={"X-Api-Key": key}
+    )
+
+    try:
+        with urlopen(req, timeout=20) as response:
+            result = json.loads(
+                response.read().decode("utf-8")
+            )
+    except HTTPError as error:
+        raise HTTPException(
+            status_code=error.code,
+            detail="SportAPI rechazó la solicitud."
+        )
+    except (URLError, TimeoutError):
+        raise HTTPException(
+            status_code=502,
+            detail="No se pudo conectar con SportAPI."
+        )
+
+    if not result.get("success"):
+        raise HTTPException(
+            status_code=502,
+            detail="La API no devolvió una respuesta válida."
+        )
+
+    countries = result.get("data", [])
+    total = sum(
+        len(country.get("leagues", []))
+        for country in countries
+        if isinstance(country, dict)
+    )
+
+    return {
+        "connected": True,
+        "countries": len(countries),
+        "leagues": total,
+        "message": "Conexión con SportAPI funcionando."
+    }
+
 @app.post('/api/analyze')
 def analyze(data: MatchInput):
     if data.home_team.strip().lower() == data.away_team.strip().lower():
