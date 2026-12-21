@@ -1,43 +1,63 @@
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from math import exp, factorial
+from pathlib import Path
 
-app = FastAPI(title="APUESTA PERFECTA PRO", version="1.0.0")
+BASE = Path(__file__).resolve().parent
+app = FastAPI(title="APUESTA PERFECTA PRO", version="0.2.0")
+app.mount('/static', StaticFiles(directory=BASE / 'static'), name='static')
 
-HTML = """<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>APUESTA PERFECTA PRO</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#eef3ff;font-family:Arial,sans-serif}
-header{padding:22px 18px;background:#111c30;border-bottom:1px solid #263650}
-h1{font-size:22px;margin:0}header p{margin:7px 0 0;color:#9eb0ca;font-size:13px}
-main{padding:16px;max-width:760px;margin:auto}.card{background:#142139;border:1px solid #263b5b;border-radius:14px;padding:16px;margin:13px 0}
-h2{font-size:17px;margin:0 0 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-label{display:block;font-size:12px;color:#aebed5;margin-bottom:5px}
-input{width:100%;padding:12px;border-radius:9px;border:1px solid #3b5275;background:#0c1729;color:white;font-size:16px}
-button{background:#18a66a;color:white;border:0;border-radius:10px;padding:13px;width:100%;margin-top:12px;font-size:15px;font-weight:bold}
-.result{font-size:19px;font-weight:bold;color:#68e3a8;margin-top:12px}.muted{color:#aebed5;font-size:13px;line-height:1.5}
-.status{display:inline-block;border-radius:20px;background:#173e35;color:#83e8bd;padding:6px 10px;font-size:12px}
-@media(max-width:420px){.grid{grid-template-columns:1fr}}
-</style></head><body>
-<header><h1>⚽ APUESTA PERFECTA PRO</h1><p>Analizador deportivo · Panel móvil</p></header>
-<main>
-<div class="card"><span class="status">Panel inicial</span><p class="muted">Las estadísticas automáticas y las cuotas de BetPlay/Rushbet se conectarán cuando configuremos fuentes de datos autorizadas.</p></div>
-<div class="card"><h2>Calculadora de cuota de valor (EV)</h2>
-<div class="grid">
-<div><label>Probabilidad estimada (%)</label><input id="prob" type="number" min="1" max="99" value="60"></div>
-<div><label>Cuota decimal</label><input id="odds" type="number" min="1.01" step="0.01" value="1.90"></div>
-</div><button onclick="calc()">Calcular EV</button><div id="out" class="result">EV: —</div>
-<p class="muted">EV = (probabilidad × cuota) − 1. Un EV positivo no garantiza una apuesta ganadora.</p></div>
-<div class="card"><h2>Módulos previstos</h2><p class="muted">Últimos 12 partidos · Goles · Ambos marcan · Primer tiempo · Córners · Tarjetas · Tiros a puerta · Probabilidades 1X2 · Marcador probable · Comparador BetPlay/Rushbet · Combinadas.</p></div>
-</main>
-<script>
-function calc(){let p=Number(document.getElementById('prob').value)/100,o=Number(document.getElementById('odds').value);if(!(p>0&&p<1&&o>1)){document.getElementById('out').textContent='Revisa los valores';return;}let ev=(p*o-1)*100;document.getElementById('out').textContent='EV: '+ev.toFixed(2)+'%';}
-</script></body></html>"""
+class MatchInput(BaseModel):
+    home_team: str = Field(min_length=1, max_length=80)
+    away_team: str = Field(min_length=1, max_length=80)
+    home_scored: float = Field(ge=0, le=10)
+    home_conceded: float = Field(ge=0, le=10)
+    away_scored: float = Field(ge=0, le=10)
+    away_conceded: float = Field(ge=0, le=10)
+    odds_over25: float | None = Field(default=None, gt=1, le=100)
+    odds_btts: float | None = Field(default=None, gt=1, le=100)
 
-@app.get("/", response_class=HTMLResponse)
+def poisson(lam: float, k: int) -> float:
+    return exp(-lam) * (lam ** k) / factorial(k)
+
+@app.get('/')
 def home():
-    return HTML
+    return FileResponse(BASE / 'static' / 'index.html')
 
-@app.get("/api/health")
+@app.get('/api/health')
 def health():
-    return {"status": "ok", "app": "APUESTA PERFECTA PRO"}
+    return {"status": "ok", "app": "APUESTA PERFECTA PRO", "version": "0.2.0"}
+
+@app.post('/api/analyze')
+def analyze(data: MatchInput):
+    if data.home_team.strip().lower() == data.away_team.strip().lower():
+        raise HTTPException(status_code=400, detail='Selecciona dos equipos diferentes.')
+    # Estimación sencilla basada en promedios introducidos por el usuario.
+    lh = max(0.05, (data.home_scored + data.away_conceded) / 2)
+    la = max(0.05, (data.away_scored + data.home_conceded) / 2)
+    ph = [poisson(lh, i) for i in range(11)]
+    pa = [poisson(la, i) for i in range(11)]
+    total = sum(ph) * sum(pa)
+    home_win = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i > j) / total
+    draw = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i == j) / total
+    away_win = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i < j) / total
+    over = {}
+    for line in (0.5, 1.5, 2.5, 3.5):
+        p = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i + j > line) / total
+        over[str(line)] = p
+    btts = sum(ph[i] * pa[j] for i in range(1, 11) for j in range(1, 11)) / total
+    best = max(((i, j, ph[i] * pa[j]) for i in range(11) for j in range(11)), key=lambda x: x[2])
+    def ev(prob, odds):
+        return round((prob * odds - 1) * 100, 2) if odds else None
+    return {
+        "home_team": data.home_team.strip(), "away_team": data.away_team.strip(),
+        "expected_goals": {"home": round(lh, 2), "away": round(la, 2)},
+        "probabilities": {"home_win": round(home_win*100, 1), "draw": round(draw*100, 1), "away_win": round(away_win*100, 1),
+                          "over_0_5": round(over['0.5']*100, 1), "over_1_5": round(over['1.5']*100, 1),
+                          "over_2_5": round(over['2.5']*100, 1), "over_3_5": round(over['3.5']*100, 1), "btts": round(btts*100, 1)},
+        "predicted_score": f"{best[0]}-{best[1]}",
+        "ev": {"over_2_5": ev(over['2.5'], data.odds_over25), "btts": ev(btts, data.odds_btts)},
+        "note": "Estimación matemática basada únicamente en los promedios introducidos. No consulta todavía estadísticas reales ni cuotas en vivo."
+    }

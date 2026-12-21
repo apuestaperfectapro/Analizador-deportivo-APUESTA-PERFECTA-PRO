@@ -1,7 +1,12 @@
-# APUESTA PERFECTA PRO
+# APUESTA PERFECTA PRO — módulo inicial de análisis
 
-Primera versión web móvil para desplegar en Render.
+## Archivos
+- `main.py`: API FastAPI y cálculo Poisson sencillo.
+- `requirements.txt`: dependencias.
+- `static/index.html`: panel móvil en español.
 
-Render usa `render.yaml`, instala `requirements.txt` e inicia `main.py`.
+## Render
+Build Command: `pip install -r requirements.txt`
+Start Command: `uvicorn main:app --host 0.0.0.0 --port $PORT`
 
-Esta versión incluye un panel móvil y calculadora EV. Aún no incluye conexión real a FootyStats ni cuotas en vivo de BetPlay/Rushbet. No publiques claves privadas en GitHub.
+Este módulo calcula estimaciones a partir de promedios introducidos manualmente. Todavía no consulta automáticamente últimos partidos, cuotas BetPlay/Rushbet ni estadísticas en vivo. No usar sus resultados como garantía de acierto.
