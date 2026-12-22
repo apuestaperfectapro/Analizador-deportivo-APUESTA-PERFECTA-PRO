@@ -619,6 +619,7 @@ async function analizar(){
       }
     }
 
+    
     const datos={
       home_team:nombreL,
       away_team:nombreV,
@@ -632,20 +633,164 @@ async function analizar(){
       away_corners_avg:cornersV,
       home_cards_avg:aL.yellow_cards ?? 0,
       away_cards_avg:aV.yellow_cards ?? 0,
-            home_shots_on_target_avg:aL.shots_on_target ?? 0,
+      home_shots_on_target_avg:aL.shots_on_target ?? 0,
       away_shots_on_target_avg:aV.shots_on_target ?? 0,
-
       home_fouls_avg:aL.fouls ?? 0,
       away_fouls_avg:aV.fouls ?? 0,
-
       home_yellow_cards_avg:aL.yellow_cards ?? 0,
       away_yellow_cards_avg:aV.yellow_cards ?? 0
     };
 
-    const respuesta = await fetch(`${API_URL}/api/analyze`,{
+    const respuesta=await fetch(API+"/api/analyze",{
       method:"POST",
       headers:{
         "Content-Type":"application/json"
       },
       body:JSON.stringify(datos)
     });
+
+    const analisis=await respuesta.json();
+
+    if(!respuesta.ok){
+      throw new Error(
+        analisis.detail || "Error al realizar el análisis."
+      );
+    }
+
+    const eg=analisis.expected_goals || {};
+    const p=analisis.probabilities || {};
+    const corners=analisis.corners || {};
+    const cards=analisis.cards || {};
+    const shots=analisis.shots_on_target || {};
+    const ev=analisis.ev || {};
+
+    function porcentajeAPI(valor){
+      const n=numero(valor);
+      if(n===null) return "Sin dato";
+      return (n<=1?n*100:n).toFixed(2)+"%";
+    }
+
+    function statResultado(titulo,valor){
+      return `
+        <div class="stat">
+          <small>${escapar(titulo)}</small>
+          <strong>${escapar(valor)}</strong>
+        </div>`;
+    }
+
+    resultado.innerHTML=`
+      <h2 class="section-title">🏆 RESULTADO DEL ANÁLISIS</h2>
+
+      <div class="match-title">
+        ${escapar(nombreL)} vs ${escapar(nombreV)}
+      </div>
+
+      <div class="match-sub">
+        APUESTA PERFECTA PRO · ANÁLISIS AUTOMÁTICO
+      </div>
+
+      <div class="divider"></div>
+
+      <h2 class="section-title">⚽ GOLES ESPERADOS</h2>
+
+      <div class="stat-grid">
+        ${statResultado("Goles esperados local",mostrar(eg.home,2))}
+        ${statResultado("Goles esperados visitante",mostrar(eg.away,2))}
+      </div>
+
+      <div class="divider"></div>
+
+      <h2 class="section-title">🎯 MARCADOR MÁS PROBABLE</h2>
+
+      <div class="score">
+        ${escapar(analisis.predicted_score || "Sin dato")}
+      </div>
+
+      <div class="divider"></div>
+
+      <h2 class="section-title">📊 PROBABILIDADES 1X2</h2>
+
+      ${barra("Victoria "+nombreL,porcentajeAPI(p.home_win).replace("%",""))}
+      ${barra("Empate",porcentajeAPI(p.draw).replace("%",""))}
+      ${barra("Victoria "+nombreV,porcentajeAPI(p.away_win).replace("%",""))}
+
+      <div class="divider"></div>
+
+      <h2 class="section-title">⚽ MERCADOS DE GOLES</h2>
+
+      ${barra("Más de 0.5 goles",porcentajeAPI(p.over_0_5).replace("%",""))}
+      ${barra("Más de 1.5 goles",porcentajeAPI(p.over_1_5).replace("%",""))}
+      ${barra("Más de 2.5 goles",porcentajeAPI(p.over_2_5).replace("%",""))}
+      ${barra("Más de 3.5 goles",porcentajeAPI(p.over_3_5).replace("%",""))}
+      ${barra("Ambos equipos marcan",porcentajeAPI(p.btts).replace("%",""))}
+
+      <div class="divider"></div>
+
+      <h2 class="section-title">📐 ESTADÍSTICAS PROYECTADAS</h2>
+
+      <div class="team-stats">
+        <div>
+          <b>LOCAL</b><br>
+          Córners: ${mostrar(corners.home,2)}<br>
+          Tarjetas: ${mostrar(cards.home,2)}<br>
+          Tiros a puerta: ${mostrar(shots.home,2)}
+        </div>
+        <div>
+          <b>VISITANTE</b><br>
+          Córners: ${mostrar(corners.away,2)}<br>
+          Tarjetas: ${mostrar(cards.away,2)}<br>
+          Tiros a puerta: ${mostrar(shots.away,2)}
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        ${statResultado("Córners totales",mostrar(corners.total,2))}
+        ${statResultado("Tarjetas totales",mostrar(cards.total,2))}
+        ${statResultado("Tiros a puerta totales",mostrar(shots.total,2))}
+      </div>
+
+      <div class="divider"></div>
+
+      <h2 class="section-title">💰 ANÁLISIS DE VALOR (EV)</h2>
+
+      <div class="stat-grid">
+        ${statResultado("EV Más de 2.5",mostrar(ev.over_2_5,3))}
+        ${statResultado("EV Ambos marcan",mostrar(ev.btts,3))}
+      </div>
+
+      <div class="divider"></div>
+
+      <h2 class="section-title">📚 PROMEDIOS DE LOS ÚLTIMOS 12 PARTIDOS</h2>
+
+      ${bloqueEquipo(nombreL,aL)}
+      <div class="divider"></div>
+      ${bloqueEquipo(nombreV,aV)}
+
+      <div class="divider"></div>
+
+      ${estadisticasRealesHTML}
+
+      <div class="divider"></div>
+
+      <div class="warning">
+        ${escapar(analisis.note || "Las probabilidades son estimaciones estadísticas y no garantizan resultados.")}
+      </div>
+    `;
+
+    resultado.classList.add("show");
+
+  }catch(error){
+    resultado.innerHTML=`
+      <div class="error">
+        <b>⚠️ ERROR EN EL ANÁLISIS</b><br><br>
+        ${escapar(error.message)}
+      </div>`;
+  }finally{
+    boton.disabled=false;
+    boton.textContent="📊 ANALIZAR PARTIDO AUTOMÁTICAMENTE";
+  }
+}
+</script>
+
+</body>
+</html>
