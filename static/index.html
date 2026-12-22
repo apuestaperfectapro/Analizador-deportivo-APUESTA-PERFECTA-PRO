@@ -632,4 +632,20 @@ async function analizar(){
       away_corners_avg:cornersV,
       home_cards_avg:aL.yellow_cards ?? 0,
       away_cards_avg:aV.yellow_cards ?? 0,
-      home_sho
+            home_shots_on_target_avg:aL.shots_on_target ?? 0,
+      away_shots_on_target_avg:aV.shots_on_target ?? 0,
+
+      home_fouls_avg:aL.fouls ?? 0,
+      away_fouls_avg:aV.fouls ?? 0,
+
+      home_yellow_cards_avg:aL.yellow_cards ?? 0,
+      away_yellow_cards_avg:aV.yellow_cards ?? 0
+    };
+
+    const respuesta = await fetch(`${API_URL}/api/analyze`,{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json"
+      },
+      body:JSON.stringify(datos)
+    });
