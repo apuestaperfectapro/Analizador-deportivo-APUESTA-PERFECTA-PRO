@@ -255,14 +255,13 @@ def obtener_equipos_liga(league_id: int):
     equipos = result.get("teams", [])
 
     return {
-        "success": True,
-        "league": result.get("name"),
-        "league_id": league_id,
-        "total": len(equipos),
-        "teams": equipos
+    "success": True,
+    "league": result.get("name"),
+    "league_id": league_id,
+    "total": len(equipos),
+    "upcoming_fixtures": result.get("upcoming_fixtures", []),
+    "teams": equipos
     }
-"upcoming_fixtures": result.get("upcoming_fixtures", []),
-
 # --------------------------------------------------
 # OBTENER LOS ÚLTIMOS 12 PARTIDOS
 # --------------------------------------------------
