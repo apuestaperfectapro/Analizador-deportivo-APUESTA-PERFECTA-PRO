@@ -1,4 +1,3 @@
-
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -17,7 +16,7 @@ BASE = Path(__file__).resolve().parent
 
 app = FastAPI(
     title="APUESTA PERFECTA PRO",
-    version="0.4.0"
+    version="0.4.1"
 )
 
 app.mount(
@@ -79,7 +78,7 @@ class MatchInput(BaseModel):
     home_shots_on_target: float = Field(default=5, ge=0, le=30)
     away_shots_on_target: float = Field(default=4, ge=0, le=30)
 
-    # Compatibilidad con el nuevo frontend
+    # Compatibilidad con el frontend
     home_corners_avg: float | None = Field(default=None, ge=0, le=30)
     away_corners_avg: float | None = Field(default=None, ge=0, le=30)
 
@@ -88,6 +87,10 @@ class MatchInput(BaseModel):
 
     home_shots_on_target_avg: float | None = Field(default=None, ge=0, le=30)
     away_shots_on_target_avg: float | None = Field(default=None, ge=0, le=30)
+
+    # NUEVO: FALTAS
+    home_fouls_avg: float | None = Field(default=None, ge=0, le=60)
+    away_fouls_avg: float | None = Field(default=None, ge=0, le=60)
 
     home_goals_avg: float | None = None
     away_goals_avg: float | None = None
@@ -518,7 +521,7 @@ def health():
     return {
         "status": "ok",
         "app": "APUESTA PERFECTA PRO",
-        "version": "0.4.0"
+        "version": "0.4.1"
     }
 
 
@@ -923,7 +926,7 @@ def analyze(data: MatchInput):
             if odds else None
         )
 
-    # COMPATIBILIDAD CON LOS DOS FRONTENDS
+    # CÓRNERS
     home_corners = (
         data.home_corners_avg
         if data.home_corners_avg is not None
@@ -936,6 +939,7 @@ def analyze(data: MatchInput):
         else data.away_corners
     )
 
+    # TARJETAS
     home_cards = (
         data.home_cards_avg
         if data.home_cards_avg is not None
@@ -948,39 +952,35 @@ def analyze(data: MatchInput):
         else data.away_cards
     )
 
+    # TIROS A PUERTA
     home_shots = (
         data.home_shots_on_target_avg
         if data.home_shots_on_target_avg is not None
         else data.home_shots_on_target
     )
+
     away_shots = (
         data.away_shots_on_target_avg
         if data.away_shots_on_target_avg is not None
         else data.away_shots_on_target
     )
 
-    home_fouls = (
-        data.home_fouls_avg
-        if data.home_fouls_avg is not None
-        else 0
-    )
+    # FALTAS
+    home_fouls = data.home_fouls_avg
+    away_fouls = data.away_fouls_avg
 
-    away_fouls = (
-        data.away_fouls_avg
-        if data.away_fouls_avg is not None
-        else 0
-    )
-    away_shots = (
-        data.away_shots_on_target_avg
-        if data.away_shots_on_target_avg is not None
-        else data.away_shots_on_target
-    )
-
+    # TOTALES
     corners_total = home_corners + away_corners
 
     cards_total = home_cards + away_cards
 
     shots_total = home_shots + away_shots
+
+    fouls_total = (
+        home_fouls + away_fouls
+        if home_fouls is not None and away_fouls is not None
+        else None
+    )
 
     return {
 
@@ -1030,6 +1030,12 @@ def analyze(data: MatchInput):
             "total": shots_total
         },
 
+        "fouls": {
+            "home": home_fouls,
+            "away": away_fouls,
+            "total": fouls_total
+        },
+
         "predicted_score": f"{best[0]}-{best[1]}",
 
         "ev": {
@@ -1047,7 +1053,9 @@ def analyze(data: MatchInput):
 
         "note": (
             "Goles estimados con Poisson. "
+            "Las faltas se muestran cuando hay "
+            "promedios disponibles de SportAPI. "
             "Corners, tarjetas y tiros a puerta "
-            "son valores introducidos en el análisis."
+            "utilizan los valores recibidos."
         )
     }
