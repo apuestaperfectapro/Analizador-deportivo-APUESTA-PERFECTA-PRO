@@ -152,6 +152,40 @@ def team_last12(slug: str):
     }
 
 
+@app.get('/api/fixture/{fixture_id}/stats')
+def fixture_stats(fixture_id: int):
+    key = os.getenv("SPORTAPI_KEY")
+
+    if not key:
+        raise HTTPException(status_code=500, detail="Falta SPORTAPI_KEY")
+
+    req = Request(
+        f"https://sportapi.ai/api/fixtures/{fixture_id}/stats",
+        headers={"X-Api-Key": key}
+    )
+
+    try:
+        with urlopen(req, timeout=20) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        raise HTTPException(
+            status_code=error.code,
+            detail="SportAPI rechazó la consulta de estadísticas."
+        )
+    except (URLError, TimeoutError):
+        raise HTTPException(
+            status_code=502,
+            detail="No se pudo conectar con SportAPI."
+        )
+
+    if not result.get("success"):
+        raise HTTPException(
+            status_code=404,
+            detail="No hay estadísticas disponibles."
+        )
+
+    return result
+
 @app.post('/api/analyze')
 def analyze(data: MatchInput):
     if data.home_team.strip().lower() == data.away_team.strip().lower():
