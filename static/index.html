@@ -147,6 +147,18 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:12px}
 
   <div class="divider"></div>
 
+  <h2 class="section-title">📅 PRÓXIMOS PARTIDOS</h2>
+
+  <label>Seleccionar partido de la competición</label>
+  <select id="partido" disabled>
+    <option value="">Primero selecciona una liga</option>
+  </select>
+  <p class="note" id="estadoPartidos">
+    Los próximos encuentros aparecerán al seleccionar una liga.
+  </p>
+
+  <div class="divider"></div>
+
   <h2 class="section-title">⚽ SELECCIÓN DEL PARTIDO</h2>
 
   <div class="team-grid">
@@ -239,6 +251,23 @@ function porcentaje(valor){
   return n===null?"Sin dato":n.toFixed(1)+"%";
 }
 
+/* FORMATO DE FECHA Y HORA DEL PARTIDO */
+function formatoFechaPartido(partido){
+  const fecha=String(partido.datetime || partido.date || "");
+  const partes=fecha.split(" ");
+  const fechaPartes=(partes[0] || "").split("-");
+
+  let fechaBonita=partes[0] || "Fecha pendiente";
+
+  if(fechaPartes.length===3){
+    fechaBonita=fechaPartes[2]+"/"+fechaPartes[1]+"/"+fechaPartes[0];
+  }
+
+  const hora=partes[1] ? partes[1].slice(0,5) : "";
+
+  return hora ? fechaBonita+" · "+hora : fechaBonita;
+}
+
 /* CARGAR LIGAS AUTOMÁTICAMENTE */
 async function cargarLigas(){
   const selector=document.getElementById("liga");
@@ -270,15 +299,51 @@ async function cargarLigas(){
   }
 }
 
+/* CARGAR PRÓXIMOS PARTIDOS */
+function cargarPartidos(partidos){
+  const selector=document.getElementById("partido");
+  const estado=document.getElementById("estadoPartidos");
+
+  selector.innerHTML='<option value="">Selecciona un próximo partido</option>';
+
+  if(!Array.isArray(partidos) || partidos.length===0){
+    selector.disabled=true;
+    estado.textContent="No hay próximos partidos disponibles para esta liga. Puedes elegir los equipos manualmente.";
+    return;
+  }
+
+  partidos.forEach((partido,index)=>{
+    if(!partido.home_team || !partido.away_team) return;
+
+    const opcion=document.createElement("option");
+    opcion.value=String(index);
+
+    opcion.textContent=
+      formatoFechaPartido(partido)+" | "+
+      partido.home_team+" vs "+partido.away_team;
+
+    selector.appendChild(opcion);
+  });
+
+  selector.disabled=false;
+  estado.textContent=partidos.length+" próximos partidos encontrados.";
+}
+
 /* CARGAR EQUIPOS DE LA LIGA SELECCIONADA */
 async function cargarEquipos(){
   const ligaId=document.getElementById("liga").value;
   const local=document.getElementById("local");
   const visitante=document.getElementById("visitante");
+  const partido=document.getElementById("partido");
   const estado=document.getElementById("estadoLigas");
+  const estadoPartidos=document.getElementById("estadoPartidos");
 
   local.disabled=true;
   visitante.disabled=true;
+  partido.disabled=true;
+
+  partido.innerHTML='<option value="">Cargando próximos partidos...</option>';
+  estadoPartidos.textContent="Consultando próximos encuentros...";
 
   local.innerHTML='<option value="">Cargando equipos...</option>';
   visitante.innerHTML='<option value="">Cargando equipos...</option>';
@@ -286,6 +351,8 @@ async function cargarEquipos(){
   if(!ligaId){
     local.innerHTML='<option value="">Primero selecciona una liga</option>';
     visitante.innerHTML='<option value="">Primero selecciona una liga</option>';
+    partido.innerHTML='<option value="">Primero selecciona una liga</option>';
+    estadoPartidos.textContent="Los próximos encuentros aparecerán al seleccionar una liga.";
     return;
   }
 
@@ -316,17 +383,46 @@ async function cargarEquipos(){
       selector.disabled=false;
     });
 
+    cargarPartidos(data.upcoming_fixtures || []);
+
     estado.textContent=data.total+" equipos disponibles en "+data.league+".";
   }catch(error){
     local.innerHTML='<option value="">Error cargando equipos</option>';
     visitante.innerHTML='<option value="">Error cargando equipos</option>';
+    partido.innerHTML='<option value="">No disponibles</option>';
+    estadoPartidos.textContent="No se pudieron cargar los próximos partidos.";
     estado.textContent=error.message;
   }
 }
 
-document.getElementById("liga").addEventListener("change",cargarEquipos);
+/* SELECCIONAR UN PARTIDO Y CARGAR SUS EQUIPOS */
+document.getElementById("partido").addEventListener("change",function(){
+  const indice=this.value;
+
+  if(indice==="") return;
+
+  const opciones=this.options;
+  const texto=opciones[this.selectedIndex].textContent;
+
+  // Recuperar el encuentro desde la lista guardada.
+  const seleccion=document.getElementById("partido").selectedIndex;
+  const local=document.getElementById("local");
+  const visitante=document.getElementById("visitante");
+
+  const nombreLocal=texto.split(" | ")[1]?.split(" vs ")[0];
+  const nombreVisitante=texto.split(" | ")[1]?.split(" vs ")[1];
+
+  if(!nombreLocal || !nombreVisitante) return;
+
+  local.value=nombreLocal;
+  visitante.value=nombreVisitante;
+
+  document.getElementById("estadoPartidos").textContent=
+    "Partido seleccionado. Ya puedes analizarlo.";
+});
 
 /* CARGAR LIGAS AL ABRIR LA APLICACIÓN */
+document.getElementById("liga").addEventListener("change",cargarEquipos);
 document.addEventListener("DOMContentLoaded",cargarLigas);
 
 function barra(nombre,valor){
