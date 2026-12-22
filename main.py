@@ -261,7 +261,7 @@ def obtener_equipos_liga(league_id: int):
         "total": len(equipos),
         "teams": equipos
     }
-
+"upcoming_fixtures": result.get("upcoming_fixtures", []),
 
 # --------------------------------------------------
 # OBTENER LOS ÚLTIMOS 12 PARTIDOS
