@@ -22,8 +22,7 @@
 }
 *{box-sizing:border-box}
 body{
-  margin:0;
-  padding:18px;
+  margin:0;padding:18px;
   background:radial-gradient(circle at top,#142b43,var(--bg) 55%);
   color:var(--text);
   font-family:Arial,Helvetica,sans-serif;
@@ -34,8 +33,7 @@ header{text-align:center;padding:20px 8px 25px}
   width:66px;height:66px;border-radius:20px;
   display:grid;place-items:center;margin:auto auto 12px;
   background:linear-gradient(135deg,#10d99a,#087b61);
-  font-size:32px;
-  box-shadow:0 8px 30px #10d99a33;
+  font-size:32px;box-shadow:0 8px 30px #10d99a33;
 }
 h1{font-size:25px;color:var(--green);margin:8px 0}
 .subtitle{color:var(--muted);font-size:12px;letter-spacing:2px}
@@ -55,13 +53,14 @@ h1{font-size:25px;color:var(--green);margin:8px 0}
   margin:0 0 17px;letter-spacing:.5px;
 }
 label{display:block;color:var(--muted);font-size:12px;margin:12px 0 6px}
-input{
+input,select{
   width:100%;padding:13px;border-radius:9px;
   border:1px solid var(--border);
-  background:#071525;color:white;font-size:16px;
+  background:#071525;color:white;font-size:15px;
   outline:none;
 }
-input:focus{border-color:var(--green)}
+input:focus,select:focus{border-color:var(--green)}
+select:disabled{opacity:.55}
 input::placeholder{color:#61758c}
 .team-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .team-box{
@@ -83,9 +82,7 @@ button:active{transform:scale(.99)}
 .match-title{text-align:center;font-size:19px;font-weight:bold}
 .match-sub{text-align:center;color:var(--muted);font-size:12px}
 .divider{height:1px;background:var(--border);margin:18px 0}
-.stat-grid{
-  display:grid;grid-template-columns:repeat(2,1fr);gap:10px;
-}
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .stat{
   background:#14263b;border:1px solid var(--border);
   padding:13px;border-radius:12px;
@@ -98,22 +95,13 @@ button:active{transform:scale(.99)}
 .prob-head strong{color:var(--green)}
 .bar{height:8px;background:#263b53;border-radius:10px;overflow:hidden}
 .bar-fill{height:100%;background:linear-gradient(90deg,#059669,#10d99a);border-radius:10px}
-.team-stats{
-  display:grid;grid-template-columns:1fr 1fr;gap:10px;
-}
+.team-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .team-stats div{
   background:#14263b;padding:12px;border-radius:10px;
   font-size:12px;line-height:1.8;
 }
 .team-stats b{color:var(--green)}
-.score{
-  text-align:center;font-size:37px;font-weight:900;
-  color:var(--green);padding:15px;
-}
-.badge{
-  display:inline-block;padding:5px 9px;border-radius:20px;
-  background:#10d99a18;color:var(--green);font-size:10px;
-}
+.score{text-align:center;font-size:37px;font-weight:900;color:var(--green);padding:15px}
 .warning{
   background:#f59e0b12;border:1px solid #f59e0b44;
   padding:12px;border-radius:10px;color:#fbbf24;
@@ -149,19 +137,33 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:12px}
 </header>
 
 <div class="card">
+  <h2 class="section-title">🌎 SELECCIÓN DE COMPETICIÓN</h2>
+
+  <label>País y liga</label>
+  <select id="liga">
+    <option value="">Cargando ligas...</option>
+  </select>
+  <p class="note" id="estadoLigas">Conectando con SportAPI...</p>
+
+  <div class="divider"></div>
+
   <h2 class="section-title">⚽ SELECCIÓN DEL PARTIDO</h2>
 
   <div class="team-grid">
     <div class="team-box">
       <div class="team-label">🏠 EQUIPO LOCAL</div>
-      <label>Nombre del equipo</label>
-      <input id="local" placeholder="Ejemplo: Arsenal">
+      <label>Seleccionar equipo</label>
+      <select id="local" disabled>
+        <option value="">Primero selecciona una liga</option>
+      </select>
     </div>
 
     <div class="team-box">
       <div class="team-label">✈️ EQUIPO VISITANTE</div>
-      <label>Nombre del equipo</label>
-      <input id="visitante" placeholder="Ejemplo: Chelsea">
+      <label>Seleccionar equipo</label>
+      <select id="visitante" disabled>
+        <option value="">Primero selecciona una liga</option>
+      </select>
     </div>
   </div>
 
@@ -209,11 +211,8 @@ const API = "";
 
 function escapar(valor){
   return String(valor ?? "").replace(/[&<>"']/g,c=>({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
+    "&":"&amp;","<":"&lt;",">":"&gt;",
+    '"':"&quot;","'":"&#39;"
   }[c]));
 }
 
@@ -239,6 +238,96 @@ function porcentaje(valor){
   const n=numero(valor);
   return n===null?"Sin dato":n.toFixed(1)+"%";
 }
+
+/* CARGAR LIGAS AUTOMÁTICAMENTE */
+async function cargarLigas(){
+  const selector=document.getElementById("liga");
+  const estado=document.getElementById("estadoLigas");
+
+  try{
+    const respuesta=await fetch(API+"/api/leagues");
+    const data=await respuesta.json();
+
+    if(!respuesta.ok || !Array.isArray(data.leagues)){
+      throw new Error("No se pudo obtener la lista de ligas.");
+    }
+
+    selector.innerHTML='<option value="">Selecciona país y liga</option>';
+
+    data.leagues.forEach(liga=>{
+      if(!liga.id || !liga.name) return;
+
+      const opcion=document.createElement("option");
+      opcion.value=liga.id;
+      opcion.textContent=(liga.country || "Otros")+" — "+liga.name;
+      selector.appendChild(opcion);
+    });
+
+    estado.textContent="Ligas disponibles: "+data.leagues.length;
+  }catch(error){
+    selector.innerHTML='<option value="">Error cargando ligas</option>';
+    estado.textContent=error.message;
+  }
+}
+
+/* CARGAR EQUIPOS DE LA LIGA SELECCIONADA */
+async function cargarEquipos(){
+  const ligaId=document.getElementById("liga").value;
+  const local=document.getElementById("local");
+  const visitante=document.getElementById("visitante");
+  const estado=document.getElementById("estadoLigas");
+
+  local.disabled=true;
+  visitante.disabled=true;
+
+  local.innerHTML='<option value="">Cargando equipos...</option>';
+  visitante.innerHTML='<option value="">Cargando equipos...</option>';
+
+  if(!ligaId){
+    local.innerHTML='<option value="">Primero selecciona una liga</option>';
+    visitante.innerHTML='<option value="">Primero selecciona una liga</option>';
+    return;
+  }
+
+  try{
+    const respuesta=await fetch(API+"/api/leagues/"+encodeURIComponent(ligaId)+"/teams");
+    const data=await respuesta.json();
+
+    if(!respuesta.ok || !Array.isArray(data.teams)){
+      throw new Error("No se pudieron obtener los equipos.");
+    }
+
+    if(data.teams.length===0){
+      throw new Error("Esta liga no tiene equipos disponibles.");
+    }
+
+    [local,visitante].forEach(selector=>{
+      selector.innerHTML='<option value="">Selecciona un equipo</option>';
+
+      data.teams.forEach(equipo=>{
+        if(!equipo.name) return;
+
+        const opcion=document.createElement("option");
+        opcion.value=equipo.name;
+        opcion.textContent=equipo.name;
+        selector.appendChild(opcion);
+      });
+
+      selector.disabled=false;
+    });
+
+    estado.textContent=data.total+" equipos disponibles en "+data.league+".";
+  }catch(error){
+    local.innerHTML='<option value="">Error cargando equipos</option>';
+    visitante.innerHTML='<option value="">Error cargando equipos</option>';
+    estado.textContent=error.message;
+  }
+}
+
+document.getElementById("liga").addEventListener("change",cargarEquipos);
+
+/* CARGAR LIGAS AL ABRIR LA APLICACIÓN */
+document.addEventListener("DOMContentLoaded",cargarLigas);
 
 function barra(nombre,valor){
   const n=numero(valor);
@@ -321,7 +410,7 @@ async function analizar(){
   resultado.classList.add("show");
 
   if(!nombreL || !nombreV){
-    resultado.innerHTML='<div class="error">Escribe los nombres de los dos equipos.</div>';
+    resultado.innerHTML='<div class="error">Selecciona los dos equipos.</div>';
     return;
   }
 
@@ -348,25 +437,19 @@ async function analizar(){
     const aL=equipoL.averages;
     const aV=equipoV.averages;
 
-    // Campos alineados con el modelo MatchInput del backend.
     const datos={
       home_team:nombreL,
       away_team:nombreV,
-
       home_scored:aL.goals_for,
       home_conceded:aL.goals_against,
       away_scored:aV.goals_for,
       away_conceded:aV.goals_against,
-
       home_goals_avg:aL.goals_for,
       away_goals_avg:aV.goals_for,
-
       home_corners_avg:cornersL,
       away_corners_avg:cornersV,
-
       home_cards_avg:aL.yellow_cards ?? 0,
       away_cards_avg:aV.yellow_cards ?? 0,
-
       home_shots_on_target_avg:aL.shots_on_target ?? 0,
       away_shots_on_target_avg:aV.shots_on_target ?? 0
     };
@@ -524,7 +607,7 @@ async function analizar(){
     resultado.innerHTML=`
       <h2 class="section-title">⚠️ NO SE PUDO COMPLETAR EL ANÁLISIS</h2>
       <div class="error">${escapar(error.message)}</div>
-      <p class="note">Verifica los nombres de los equipos e inténtalo nuevamente.</p>
+      <p class="note">Verifica los equipos e inténtalo nuevamente.</p>
     `;
   }finally{
     boton.disabled=false;
