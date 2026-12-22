@@ -151,34 +151,88 @@ def team_last12(slug: str):
         "message": "Se muestran los resultados disponibles; pueden ser menos de 12."
     }
 
+
 @app.post('/api/analyze')
 def analyze(data: MatchInput):
     if data.home_team.strip().lower() == data.away_team.strip().lower():
         raise HTTPException(status_code=400, detail='Selecciona dos equipos diferentes.')
-    # Estimación sencilla basada en promedios introducidos por el usuario.
+
+    # Goles esperados
     lh = max(0.05, (data.home_scored + data.away_conceded) / 2)
     la = max(0.05, (data.away_scored + data.home_conceded) / 2)
+
     ph = [poisson(lh, i) for i in range(11)]
     pa = [poisson(la, i) for i in range(11)]
     total = sum(ph) * sum(pa)
+
     home_win = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i > j) / total
     draw = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i == j) / total
     away_win = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i < j) / total
+
     over = {}
     for line in (0.5, 1.5, 2.5, 3.5):
         p = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i + j > line) / total
         over[str(line)] = p
+
     btts = sum(ph[i] * pa[j] for i in range(1, 11) for j in range(1, 11)) / total
-    best = max(((i, j, ph[i] * pa[j]) for i in range(11) for j in range(11)), key=lambda x: x[2])
+
+    best = max(
+        ((i, j, ph[i] * pa[j]) for i in range(11) for j in range(11)),
+        key=lambda x: x[2]
+    )
+
     def ev(prob, odds):
         return round((prob * odds - 1) * 100, 2) if odds else None
+
+    # Nuevos mercados: valores introducidos manualmente
+    corners_total = data.home_corners + data.away_corners
+    cards_total = data.home_cards + data.away_cards
+    shots_total = data.home_shots_on_target + data.away_shots_on_target
+
     return {
-        "home_team": data.home_team.strip(), "away_team": data.away_team.strip(),
-        "expected_goals": {"home": round(lh, 2), "away": round(la, 2)},
-        "probabilities": {"home_win": round(home_win*100, 1), "draw": round(draw*100, 1), "away_win": round(away_win*100, 1),
-                          "over_0_5": round(over['0.5']*100, 1), "over_1_5": round(over['1.5']*100, 1),
-                          "over_2_5": round(over['2.5']*100, 1), "over_3_5": round(over['3.5']*100, 1), "btts": round(btts*100, 1)},
+        "home_team": data.home_team.strip(),
+        "away_team": data.away_team.strip(),
+
+        "expected_goals": {
+            "home": round(lh, 2),
+            "away": round(la, 2)
+        },
+
+        "probabilities": {
+            "home_win": round(home_win * 100, 1),
+            "draw": round(draw * 100, 1),
+            "away_win": round(away_win * 100, 1),
+            "over_0_5": round(over['0.5'] * 100, 1),
+            "over_1_5": round(over['1.5'] * 100, 1),
+            "over_2_5": round(over['2.5'] * 100, 1),
+            "over_3_5": round(over['3.5'] * 100, 1),
+            "btts": round(btts * 100, 1)
+        },
+
+        "corners": {
+            "home": data.home_corners,
+            "away": data.away_corners,
+            "total": corners_total
+        },
+
+        "cards": {
+            "home": data.home_cards,
+            "away": data.away_cards,
+            "total": cards_total
+        },
+
+        "shots_on_target": {
+            "home": data.home_shots_on_target,
+            "away": data.away_shots_on_target,
+            "total": shots_total
+        },
+
         "predicted_score": f"{best[0]}-{best[1]}",
-        "ev": {"over_2_5": ev(over['2.5'], data.odds_over25), "btts": ev(btts, data.odds_btts)},
-        "note": "Estimación matemática basada únicamente en los promedios introducidos. No consulta todavía estadísticas reales ni cuotas en vivo."
+
+        "ev": {
+            "over_2_5": ev(over['2.5'], data.odds_over25),
+            "btts": ev(btts, data.odds_btts)
+        },
+
+        "note": "Goles estimados con Poisson. Corners, tarjetas y tiros a puerta son promedios manuales, no probabilidades basadas en datos históricos."
     }
