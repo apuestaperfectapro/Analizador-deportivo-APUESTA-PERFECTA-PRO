@@ -5,18 +5,19 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from math import exp, factorial
 from pathlib import Path
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 
 import os
 import json
-from urllib.request import Request, urlopen
-from urllib.error import HTTPError, URLError
+import time
 
 
 BASE = Path(__file__).resolve().parent
 
 app = FastAPI(
     title="APUESTA PERFECTA PRO",
-    version="0.3.0"
+    version="0.4.0"
 )
 
 app.mount(
@@ -27,10 +28,39 @@ app.mount(
 
 
 # --------------------------------------------------
+# CACHÉ PARA REDUCIR CONSULTAS
+# --------------------------------------------------
+
+CACHE = {}
+CACHE_SECONDS = 600
+
+
+def cache_get(key):
+    item = CACHE.get(key)
+
+    if not item:
+        return None
+
+    if time.time() - item["time"] > CACHE_SECONDS:
+        CACHE.pop(key, None)
+        return None
+
+    return item["data"]
+
+
+def cache_set(key, data):
+    CACHE[key] = {
+        "time": time.time(),
+        "data": data
+    }
+
+
+# --------------------------------------------------
 # MODELO DE DATOS
 # --------------------------------------------------
 
 class MatchInput(BaseModel):
+
     home_team: str = Field(min_length=1, max_length=80)
     away_team: str = Field(min_length=1, max_length=80)
 
@@ -39,6 +69,7 @@ class MatchInput(BaseModel):
     away_scored: float = Field(ge=0, le=10)
     away_conceded: float = Field(ge=0, le=10)
 
+    # Campos originales
     home_corners: float = Field(default=5, ge=0, le=30)
     away_corners: float = Field(default=5, ge=0, le=30)
 
@@ -47,6 +78,19 @@ class MatchInput(BaseModel):
 
     home_shots_on_target: float = Field(default=5, ge=0, le=30)
     away_shots_on_target: float = Field(default=4, ge=0, le=30)
+
+    # Compatibilidad con el nuevo frontend
+    home_corners_avg: float | None = Field(default=None, ge=0, le=30)
+    away_corners_avg: float | None = Field(default=None, ge=0, le=30)
+
+    home_cards_avg: float | None = Field(default=None, ge=0, le=15)
+    away_cards_avg: float | None = Field(default=None, ge=0, le=15)
+
+    home_shots_on_target_avg: float | None = Field(default=None, ge=0, le=30)
+    away_shots_on_target_avg: float | None = Field(default=None, ge=0, le=30)
+
+    home_goals_avg: float | None = None
+    away_goals_avg: float | None = None
 
     odds_over25: float | None = Field(default=None, gt=1, le=100)
     odds_btts: float | None = Field(default=None, gt=1, le=100)
@@ -61,6 +105,14 @@ def poisson(lam: float, k: int) -> float:
 
 
 def consultar_sportapi(path: str, timeout: int = 25):
+
+    cache_key = "sportapi:" + path
+
+    cached = cache_get(cache_key)
+
+    if cached is not None:
+        return cached
+
     key = os.getenv("SPORTAPI_KEY")
 
     if not key:
@@ -75,18 +127,32 @@ def consultar_sportapi(path: str, timeout: int = 25):
     )
 
     try:
+
         with urlopen(req, timeout=timeout) as response:
-            return json.loads(
+
+            result = json.loads(
                 response.read().decode("utf-8")
             )
 
+            cache_set(cache_key, result)
+
+            return result
+
     except HTTPError as error:
+
+        if error.code == 429:
+            raise HTTPException(
+                status_code=429,
+                detail="Límite de consultas de SportAPI alcanzado. Intenta más tarde."
+            )
+
         raise HTTPException(
             status_code=error.code,
             detail="SportAPI rechazó la consulta."
         )
 
     except (URLError, TimeoutError):
+
         raise HTTPException(
             status_code=502,
             detail="No se pudo conectar con SportAPI."
@@ -94,11 +160,13 @@ def consultar_sportapi(path: str, timeout: int = 25):
 
 
 def equipo_slug_valido(slug: str) -> str:
+
     slug = slug.strip().lower()
 
     if not slug or any(
         not (c.isalnum() or c == "-") for c in slug
     ):
+
         raise HTTPException(
             status_code=400,
             detail="Nombre de equipo no válido."
@@ -107,12 +175,185 @@ def equipo_slug_valido(slug: str) -> str:
     return slug
 
 
+def partido_terminado(partido):
+
+    return (
+        str(partido.get("status", "")).upper()
+        in ("FT", "AET", "PENS")
+        and partido.get("home_score") is not None
+        and partido.get("away_score") is not None
+    )
+
+
+# --------------------------------------------------
+# OBTENER LOS ÚLTIMOS 12 PARTIDOS
+# --------------------------------------------------
+
+def obtener_ultimos_partidos(slug: str):
+
+    slug = equipo_slug_valido(slug)
+
+    resultado = consultar_sportapi(
+        f"/teams/slug/{slug}"
+    )
+
+    if not resultado.get("success"):
+
+        raise HTTPException(
+            status_code=404,
+            detail="Equipo no encontrado."
+        )
+
+    equipo = resultado.get("team", {})
+
+    team_id = equipo.get("id")
+
+    team_name = equipo.get("name", slug)
+
+    partidos_slug = resultado.get("results", [])
+
+    partidos_id = []
+
+    # Segunda fuente: búsqueda mediante ID
+    if team_id:
+
+        try:
+
+            resultado_id = consultar_sportapi(
+                f"/teams/{team_id}"
+            )
+
+            if resultado_id.get("success"):
+
+                partidos_id = resultado_id.get(
+                    "matches", []
+                )
+
+        except HTTPException as error:
+
+            # Si falla el respaldo, conservamos los resultados
+            # que ya entregó la búsqueda por slug.
+            if error.status_code == 429:
+                raise error
+
+    combinados = []
+
+    vistos = set()
+
+    for partido, fuente_id in (
+        [(p, False) for p in partidos_slug]
+        + [(p, True) for p in partidos_id]
+    ):
+
+        if not isinstance(partido, dict):
+            continue
+
+        partido_id = partido.get("id")
+
+        if not partido_id:
+            continue
+
+        if partido_id in vistos:
+            continue
+
+        # Comprobar que el encuentro pertenece al equipo
+        home_id = partido.get("home_id")
+        away_id = partido.get("away_id")
+
+        home_slug = str(
+            partido.get("home_slug", "")
+        ).lower()
+
+        away_slug = str(
+            partido.get("away_slug", "")
+        ).lower()
+
+        home_name = str(
+            partido.get("home_team", "")
+        ).strip().lower()
+
+        away_name = str(
+            partido.get("away_team", "")
+        ).strip().lower()
+
+        nombre_equipo = team_name.strip().lower()
+
+        if home_id is not None or away_id is not None:
+
+            pertenece = (
+                str(home_id) == str(team_id)
+                or str(away_id) == str(team_id)
+            )
+
+        elif home_slug or away_slug:
+
+            pertenece = (
+                home_slug == slug
+                or away_slug == slug
+            )
+
+        elif home_name or away_name:
+
+            pertenece = (
+                home_name == nombre_equipo
+                or away_name == nombre_equipo
+            )
+
+        else:
+
+            # La lista procede del endpoint específico del equipo.
+            pertenece = fuente_id
+
+        if not pertenece:
+            continue
+
+        if not partido_terminado(partido):
+            continue
+
+        vistos.add(partido_id)
+
+        # Normalizar los nombres para calcular estadísticas
+        if not home_slug and home_name == nombre_equipo:
+            partido["home_slug"] = slug
+
+        if not away_slug and away_name == nombre_equipo:
+            partido["away_slug"] = slug
+
+        combinados.append(partido)
+
+    combinados.sort(
+        key=lambda p: (
+            p.get("date")
+            or p.get("datetime")
+            or ""
+        ),
+        reverse=True
+    )
+
+    ultimos = combinados[:12]
+
+    if not ultimos:
+
+        raise HTTPException(
+            status_code=404,
+            detail="No hay partidos terminados disponibles para este equipo."
+        )
+
+    return {
+        "team": team_name,
+        "team_id": team_id,
+        "matches": ultimos,
+        "matches_found": len(ultimos)
+    }
+
+
 # --------------------------------------------------
 # INICIO
 # --------------------------------------------------
 
 @app.get("/")
 def home():
+
     return FileResponse(
         BASE / "static" / "index.html"
     )
@@ -120,22 +361,25 @@ def home():
 
 @app.get("/api/health")
 def health():
+
     return {
         "status": "ok",
         "app": "APUESTA PERFECTA PRO",
-        "version": "0.3.0"
+        "version": "0.4.0"
     }
 
 
 # --------------------------------------------------
-# PRUEBA DE CONEXIÓN SPORTAPI
+# PRUEBA DE CONEXIÓN
 # --------------------------------------------------
 
 @app.get("/api/sportapi/test")
 def test_sportapi():
+
     result = consultar_sportapi("/leagues")
 
     if not result.get("success"):
+
         raise HTTPException(
             status_code=502,
             detail="SportAPI no devolvió una respuesta válida."
@@ -164,48 +408,14 @@ def test_sportapi():
 @app.get("/api/team/{slug}/last12")
 def team_last12(slug: str):
 
-    slug = equipo_slug_valido(slug)
-
-    try:
-        result = consultar_sportapi(
-            f"/teams/slug/{slug}"
-        )
-    except HTTPException as error:
-        raise error
-
-    if not result.get("success"):
-        raise HTTPException(
-            status_code=404,
-            detail="Equipo no encontrado."
-        )
-
-    matches = result.get("results", [])
-
-    finished = [
-        match for match in matches
-        if match.get("status") in ("FT", "AET", "PENS")
-        and match.get("home_score") is not None
-        and match.get("away_score") is not None
-    ]
-
-    finished.sort(
-        key=lambda match: match.get("date", ""),
-        reverse=True
-    )
-
-    last12 = finished[:12]
-
-    if not last12:
-        raise HTTPException(
-            status_code=404,
-            detail="No hay resultados disponibles."
-        )
+    resultado = obtener_ultimos_partidos(slug)
 
     return {
-        "team": result.get("team", {}).get("name", slug),
-        "matches_found": len(last12),
-        "matches": last12,
-        "message": "Se muestran los resultados disponibles."
+        "team": resultado["team"],
+        "matches_found": resultado["matches_found"],
+        "requested_matches": 12,
+        "matches": resultado["matches"],
+        "message": "Últimos partidos terminados disponibles."
     }
 
 
@@ -221,6 +431,7 @@ def fixture_stats(fixture_id: int):
     )
 
     if not result.get("success"):
+
         raise HTTPException(
             status_code=404,
             detail="No hay estadísticas disponibles."
@@ -238,39 +449,10 @@ def team_averages12(slug: str):
 
     slug = equipo_slug_valido(slug)
 
-    equipo = consultar_sportapi(
-        f"/teams/slug/{slug}"
-    )
+    resultado = obtener_ultimos_partidos(slug)
 
-    if not equipo.get("success"):
-        raise HTTPException(
-            status_code=404,
-            detail="Equipo no encontrado."
-        )
+    ultimos = resultado["matches"]
 
-    partidos = equipo.get("results", [])
-
-    terminados = [
-        partido for partido in partidos
-        if partido.get("status") in ("FT", "AET", "PENS")
-        and partido.get("home_score") is not None
-        and partido.get("away_score") is not None
-    ]
-
-    terminados.sort(
-        key=lambda partido: partido.get("date", ""),
-        reverse=True
-    )
-
-    ultimos = terminados[:12]
-
-    if not ultimos:
-        raise HTTPException(
-            status_code=404,
-            detail="No hay partidos terminados."
-        )
-
-    # Campos documentados por SportAPI
     campos = [
         "shots",
         "shots_on_target",
@@ -292,7 +474,6 @@ def team_averages12(slug: str):
         campo: 0 for campo in campos
     }
 
-    # Eventos
     totales["red_cards"] = 0
     cantidades["red_cards"] = 0
 
@@ -305,39 +486,54 @@ def team_averages12(slug: str):
     partidos_con_estadisticas = 0
     partidos_con_eventos = 0
 
+    slug = slug.lower()
+
     for partido in ultimos:
 
-        local = (
-            partido.get("home_slug", "").lower() == slug
-        )
+        home_slug = str(
+            partido.get("home_slug", "")
+        ).lower()
 
-        visitante = (
-            partido.get("away_slug", "").lower() == slug
-        )
+        away_slug = str(
+            partido.get("away_slug", "")
+        ).lower()
+
+        local = home_slug == slug
+        visitante = away_slug == slug
 
         if not local and not visitante:
             continue
 
         lado = "home" if local else "away"
 
-        # Goles
         if local:
-            goles_favor += float(partido["home_score"])
-            goles_contra += float(partido["away_score"])
+
+            goles_favor += float(
+                partido["home_score"]
+            )
+
+            goles_contra += float(
+                partido["away_score"]
+            )
+
         else:
-            goles_favor += float(partido["away_score"])
-            goles_contra += float(partido["home_score"])
+
+            goles_favor += float(
+                partido["away_score"]
+            )
+
+            goles_contra += float(
+                partido["home_score"]
+            )
 
         fixture_id = partido.get("id")
 
         if not fixture_id:
             continue
 
-        # ------------------------------------------
-        # ESTADÍSTICAS DEL PARTIDO
-        # ------------------------------------------
-
+        # ESTADÍSTICAS
         try:
+
             estadisticas = consultar_sportapi(
                 f"/fixtures/{fixture_id}/stats"
             )
@@ -348,6 +544,7 @@ def team_averages12(slug: str):
             ):
 
                 datos = estadisticas.get("data", {})
+
                 valores = datos.get(lado, {})
 
                 if isinstance(valores, dict) and valores:
@@ -359,17 +556,18 @@ def team_averages12(slug: str):
                         valor = valores.get(campo)
 
                         if isinstance(valor, (int, float)):
+
                             totales[campo] += valor
                             cantidades[campo] += 1
 
-        except HTTPException:
-            pass
+        except HTTPException as error:
 
-        # ------------------------------------------
-        # EVENTOS: ROJAS Y ASISTENCIAS
-        # ------------------------------------------
+            if error.status_code == 429:
+                raise error
 
+        # EVENTOS
         try:
+
             eventos = consultar_sportapi(
                 f"/fixtures/{fixture_id}/events"
             )
@@ -419,13 +617,12 @@ def team_averages12(slug: str):
                     totales["assists"] += asistencias
                     cantidades["assists"] += 1
 
-        except HTTPException:
-            pass
+        except HTTPException as error:
 
-    # ------------------------------------------
-    # CÁLCULO DE PROMEDIOS
-    # ------------------------------------------
+            if error.status_code == 429:
+                raise error
 
+    # PROMEDIOS
     cantidad = len(ultimos)
 
     promedios = {
@@ -440,24 +637,37 @@ def team_averages12(slug: str):
     for campo in campos + ["red_cards", "assists"]:
 
         promedios[campo] = (
+
             round(
                 totales[campo] / cantidades[campo],
                 2
             )
+
             if cantidades[campo] > 0
             else None
         )
 
     return {
-        "team": slug,
+
+        "team": resultado["team"],
+
         "matches_found": cantidad,
+
+        "requested_matches": 12,
+
         "stats_matches_found": partidos_con_estadisticas,
+
         "events_matches_found": partidos_con_eventos,
+
         "averages": promedios,
+
         "corners": None,
+
         "message": (
-            "Promedios calculados con los datos "
-            "disponibles de SportAPI."
+            "Promedios calculados con los últimos "
+            f"{cantidad} partidos terminados disponibles. "
+            "Las estadísticas se promedian sobre los "
+            "encuentros que tienen datos disponibles."
         )
     }
 
@@ -473,12 +683,13 @@ def analyze(data: MatchInput):
         data.home_team.strip().lower()
         == data.away_team.strip().lower()
     ):
+
         raise HTTPException(
             status_code=400,
             detail="Selecciona dos equipos diferentes."
         )
 
-    # Goles esperados
+    # GOLES ESPERADOS
     lh = max(
         0.05,
         (data.home_scored + data.away_conceded) / 2
@@ -520,7 +731,7 @@ def analyze(data: MatchInput):
         if i < j
     ) / total
 
-    # Mercados de goles
+    # MERCADOS DE GOLES
     over = {}
 
     for line in (0.5, 1.5, 2.5, 3.5):
@@ -534,14 +745,14 @@ def analyze(data: MatchInput):
 
         over[str(line)] = probability
 
-    # Ambos equipos marcan
+    # AMBOS EQUIPOS MARCAN
     btts = sum(
         ph[i] * pa[j]
         for i in range(1, 11)
         for j in range(1, 11)
     ) / total
 
-    # Marcador más probable
+    # MARCADOR MÁS PROBABLE
     best = max(
         (
             (i, j, ph[i] * pa[j])
@@ -551,29 +762,61 @@ def analyze(data: MatchInput):
         key=lambda x: x[2]
     )
 
-    # Valor esperado
+    # VALOR ESPERADO
     def ev(prob, odds):
+
         return (
             round((prob * odds - 1) * 100, 2)
             if odds else None
         )
 
-    # Mercados introducidos manualmente
-    corners_total = (
-        data.home_corners + data.away_corners
+    # COMPATIBILIDAD CON LOS DOS FRONTENDS
+    home_corners = (
+        data.home_corners_avg
+        if data.home_corners_avg is not None
+        else data.home_corners
     )
 
-    cards_total = (
-        data.home_cards + data.away_cards
+    away_corners = (
+        data.away_corners_avg
+        if data.away_corners_avg is not None
+        else data.away_corners
     )
 
-    shots_total = (
-        data.home_shots_on_target
-        + data.away_shots_on_target
+    home_cards = (
+        data.home_cards_avg
+        if data.home_cards_avg is not None
+        else data.home_cards
     )
+
+    away_cards = (
+        data.away_cards_avg
+        if data.away_cards_avg is not None
+        else data.away_cards
+    )
+
+    home_shots = (
+        data.home_shots_on_target_avg
+        if data.home_shots_on_target_avg is not None
+        else data.home_shots_on_target
+    )
+
+    away_shots = (
+        data.away_shots_on_target_avg
+        if data.away_shots_on_target_avg is not None
+        else data.away_shots_on_target
+    )
+
+    corners_total = home_corners + away_corners
+
+    cards_total = home_cards + away_cards
+
+    shots_total = home_shots + away_shots
 
     return {
+
         "home_team": data.home_team.strip(),
+
         "away_team": data.away_team.strip(),
 
         "expected_goals": {
@@ -582,43 +825,51 @@ def analyze(data: MatchInput):
         },
 
         "probabilities": {
+
             "home_win": round(home_win * 100, 1),
+
             "draw": round(draw * 100, 1),
+
             "away_win": round(away_win * 100, 1),
+
             "over_0_5": round(over["0.5"] * 100, 1),
+
             "over_1_5": round(over["1.5"] * 100, 1),
+
             "over_2_5": round(over["2.5"] * 100, 1),
+
             "over_3_5": round(over["3.5"] * 100, 1),
+
             "btts": round(btts * 100, 1)
         },
 
         "corners": {
-            "home": data.home_corners,
-            "away": data.away_corners,
+            "home": home_corners,
+            "away": away_corners,
             "total": corners_total
         },
 
         "cards": {
-            "home": data.home_cards,
-            "away": data.away_cards,
+            "home": home_cards,
+            "away": away_cards,
             "total": cards_total
         },
 
         "shots_on_target": {
-            "home": data.home_shots_on_target,
-            "away": data.away_shots_on_target,
+            "home": home_shots,
+            "away": away_shots,
             "total": shots_total
         },
 
-        "predicted_score": (
-            f"{best[0]}-{best[1]}"
-        ),
+        "predicted_score": f"{best[0]}-{best[1]}",
 
         "ev": {
+
             "over_2_5": ev(
                 over["2.5"],
                 data.odds_over25
             ),
+
             "btts": ev(
                 btts,
                 data.odds_btts
