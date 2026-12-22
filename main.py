@@ -595,6 +595,31 @@ def fixture_stats(fixture_id: int):
 
     return result
 
+# --------------------------------------------------
+# EVENTOS DE UN PARTIDO
+# --------------------------------------------------
+
+@app.get("/api/fixture/{fixture_id}/events")
+def fixture_events(fixture_id: int):
+
+    if fixture_id <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="ID de partido no válido."
+        )
+
+    result = consultar_sportapi(
+        f"/fixtures/{fixture_id}/events"
+    )
+
+    if not result.get("success"):
+        raise HTTPException(
+            status_code=404,
+            detail="No hay eventos disponibles para este partido."
+        )
+
+    return result
+
 
 # --------------------------------------------------
 # PROMEDIOS DE LOS ÚLTIMOS 12 PARTIDOS
