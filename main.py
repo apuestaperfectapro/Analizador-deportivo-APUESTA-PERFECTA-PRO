@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -10,10 +11,24 @@ import json
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
-BASE = Path(__file__).resolve().parent
-app = FastAPI(title="APUESTA PERFECTA PRO", version="0.2.0")
-app.mount('/static', StaticFiles(directory=BASE / 'static'), name='static')
 
+BASE = Path(__file__).resolve().parent
+
+app = FastAPI(
+    title="APUESTA PERFECTA PRO",
+    version="0.3.0"
+)
+
+app.mount(
+    "/static",
+    StaticFiles(directory=BASE / "static"),
+    name="static"
+)
+
+
+# --------------------------------------------------
+# MODELO DE DATOS
+# --------------------------------------------------
 
 class MatchInput(BaseModel):
     home_team: str = Field(min_length=1, max_length=80)
@@ -37,19 +52,15 @@ class MatchInput(BaseModel):
     odds_btts: float | None = Field(default=None, gt=1, le=100)
 
 
+# --------------------------------------------------
+# FUNCIONES GENERALES
+# --------------------------------------------------
+
 def poisson(lam: float, k: int) -> float:
     return exp(-lam) * (lam ** k) / factorial(k)
 
-@app.get('/')
-def home():
-    return FileResponse(BASE / 'static' / 'index.html')
 
-@app.get('/api/health')
-def health():
-    return {"status": "ok", "app": "APUESTA PERFECTA PRO", "version": "0.2.0"}
-
-@app.get('/api/sportapi/test')
-def test_sportapi():
+def consultar_sportapi(path: str, timeout: int = 25):
     key = os.getenv("SPORTAPI_KEY")
 
     if not key:
@@ -59,33 +70,79 @@ def test_sportapi():
         )
 
     req = Request(
-        "https://sportapi.ai/api/leagues",
+        f"https://sportapi.ai/api{path}",
         headers={"X-Api-Key": key}
     )
 
     try:
-        with urlopen(req, timeout=20) as response:
-            result = json.loads(
+        with urlopen(req, timeout=timeout) as response:
+            return json.loads(
                 response.read().decode("utf-8")
             )
+
     except HTTPError as error:
         raise HTTPException(
             status_code=error.code,
-            detail="SportAPI rechazó la solicitud."
+            detail="SportAPI rechazó la consulta."
         )
+
     except (URLError, TimeoutError):
         raise HTTPException(
             status_code=502,
             detail="No se pudo conectar con SportAPI."
         )
 
+
+def equipo_slug_valido(slug: str) -> str:
+    slug = slug.strip().lower()
+
+    if not slug or any(
+        not (c.isalnum() or c == "-") for c in slug
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Nombre de equipo no válido."
+        )
+
+    return slug
+
+
+# --------------------------------------------------
+# INICIO
+# --------------------------------------------------
+
+@app.get("/")
+def home():
+    return FileResponse(
+        BASE / "static" / "index.html"
+    )
+
+
+@app.get("/api/health")
+def health():
+    return {
+        "status": "ok",
+        "app": "APUESTA PERFECTA PRO",
+        "version": "0.3.0"
+    }
+
+
+# --------------------------------------------------
+# PRUEBA DE CONEXIÓN SPORTAPI
+# --------------------------------------------------
+
+@app.get("/api/sportapi/test")
+def test_sportapi():
+    result = consultar_sportapi("/leagues")
+
     if not result.get("success"):
         raise HTTPException(
             status_code=502,
-            detail="La API no devolvió una respuesta válida."
+            detail="SportAPI no devolvió una respuesta válida."
         )
 
     countries = result.get("data", [])
+
     total = sum(
         len(country.get("leagues", []))
         for country in countries
@@ -99,84 +156,69 @@ def test_sportapi():
         "message": "Conexión con SportAPI funcionando."
     }
 
-@app.get('/api/team/{slug}/last12')
+
+# --------------------------------------------------
+# ÚLTIMOS 12 PARTIDOS
+# --------------------------------------------------
+
+@app.get("/api/team/{slug}/last12")
 def team_last12(slug: str):
-    key = os.getenv("SPORTAPI_KEY")
 
-    if not key:
-        raise HTTPException(status_code=500, detail="Falta SPORTAPI_KEY")
-
-    slug = slug.strip().lower()
-
-    if not slug or any(
-        not (c.isalnum() or c == "-") for c in slug
-    ):
-        raise HTTPException(status_code=400, detail="Nombre de equipo no válido")
-
-    req = Request(
-        f"https://sportapi.ai/api/teams/slug/{slug}",
-        headers={"X-Api-Key": key}
-    )
+    slug = equipo_slug_valido(slug)
 
     try:
-        with urlopen(req, timeout=20) as response:
-            result = json.loads(response.read().decode("utf-8"))
-    except HTTPError as error:
-        raise HTTPException(status_code=error.code, detail="Error de SportAPI")
-    except URLError:
-        raise HTTPException(status_code=502, detail="No se pudo conectar")
+        result = consultar_sportapi(
+            f"/teams/slug/{slug}"
+        )
+    except HTTPException as error:
+        raise error
 
     if not result.get("success"):
-        raise HTTPException(status_code=404, detail="Equipo no encontrado")
+        raise HTTPException(
+            status_code=404,
+            detail="Equipo no encontrado."
+        )
 
     matches = result.get("results", [])
 
     finished = [
-        m for m in matches
-        if m.get("status") in ("FT", "AET", "PENS")
-        and m.get("home_score") is not None
-        and m.get("away_score") is not None
+        match for match in matches
+        if match.get("status") in ("FT", "AET", "PENS")
+        and match.get("home_score") is not None
+        and match.get("away_score") is not None
     ]
 
-    finished.sort(key=lambda m: m.get("date", ""), reverse=True)
+    finished.sort(
+        key=lambda match: match.get("date", ""),
+        reverse=True
+    )
+
     last12 = finished[:12]
 
     if not last12:
-        raise HTTPException(status_code=404, detail="No hay resultados disponibles")
+        raise HTTPException(
+            status_code=404,
+            detail="No hay resultados disponibles."
+        )
 
     return {
         "team": result.get("team", {}).get("name", slug),
         "matches_found": len(last12),
         "matches": last12,
-        "message": "Se muestran los resultados disponibles; pueden ser menos de 12."
+        "message": "Se muestran los resultados disponibles."
     }
 
 
-@app.get('/api/fixture/{fixture_id}/stats')
+# --------------------------------------------------
+# ESTADÍSTICAS DE UN PARTIDO
+# --------------------------------------------------
+
+@app.get("/api/fixture/{fixture_id}/stats")
 def fixture_stats(fixture_id: int):
-    key = os.getenv("SPORTAPI_KEY")
 
-    if not key:
-        raise HTTPException(status_code=500, detail="Falta SPORTAPI_KEY")
-
-    req = Request(
-        f"https://sportapi.ai/api/fixtures/{fixture_id}/stats",
-        headers={"X-Api-Key": key}
+    result = consultar_sportapi(
+        f"/fixtures/{fixture_id}/stats"
     )
-
-    try:
-        with urlopen(req, timeout=20) as response:
-            result = json.loads(response.read().decode("utf-8"))
-    except HTTPError as error:
-        raise HTTPException(
-            status_code=error.code,
-            detail="SportAPI rechazó la consulta de estadísticas."
-        )
-    except (URLError, TimeoutError):
-        raise HTTPException(
-            status_code=502,
-            detail="No se pudo conectar con SportAPI."
-        )
 
     if not result.get("success"):
         raise HTTPException(
@@ -186,174 +228,49 @@ def fixture_stats(fixture_id: int):
 
     return result
 
-@app.get('/api/team/{slug}/averages12')
+
+# --------------------------------------------------
+# PROMEDIOS DE LOS ÚLTIMOS 12 PARTIDOS
+# --------------------------------------------------
+
+@app.get("/api/team/{slug}/averages12")
 def team_averages12(slug: str):
-    key = os.getenv("SPORTAPI_KEY")
 
-    if not key:
-        raise HTTPException(status_code=500, detail="Falta SPORTAPI_KEY")
+    slug = equipo_slug_valido(slug)
 
-    slug = slug.strip().lower()
-
-    if not slug or any(not (c.isalnum() or c == "-") for c in slug):
-        raise HTTPException(status_code=400, detail="Nombre de equipo no válido")
-
-    headers = {"X-Api-Key": key}
-
-    def consultar(url):
-        req = Request(url, headers=headers)
-        with urlopen(req, timeout=25) as response:
-            return json.loads(response.read().decode("utf-8"))
-
-    try:
-        equipo = consultar(
-            f"https://sportapi.ai/api/teams/slug/{slug}"
-        )
-    except HTTPError as error:
-        raise HTTPException(status_code=error.code, detail="Error buscando equipo")
-    except (URLError, TimeoutError):
-        raise HTTPException(status_code=502, detail="No se pudo conectar con SportAPI")
+    equipo = consultar_sportapi(
+        f"/teams/slug/{slug}"
+    )
 
     if not equipo.get("success"):
-        raise HTTPException(status_code=404, detail="Equipo no encontrado")
+        raise HTTPException(
+            status_code=404,
+            detail="Equipo no encontrado."
+        )
 
     partidos = equipo.get("results", [])
 
     terminados = [
-        m for m in partidos
-        if m.get("status") in ("FT", "AET", "PENS")
-        and m.get("home_score") is not None
-        and m.get("away_score") is not None
+        partido for partido in partidos
+        if partido.get("status") in ("FT", "AET", "PENS")
+        and partido.get("home_score") is not None
+        and partido.get("away_score") is not None
     ]
 
-    terminados.sort(key=lambda m: m.get("date", ""), reverse=True)
+    terminados.sort(
+        key=lambda partido: partido.get("date", ""),
+        reverse=True
+    )
+
     ultimos = terminados[:12]
 
     if not ultimos:
-        raise HTTPException(status_code=404, detail="No hay partidos terminados")
-
-    campos = [
-    "shots",
-    "shots_on_target",
-    "shots_off_target",
-    "yellow_cards",
-    "red_cards",
-    "fouls",
-    "saves",
-    "total_passes",
-    "pass_accuracy",
-    "tackles",
-    "tackle_success"
-    ]
-
-    totales = {campo: 0 for campo in campos}
-    cantidades = {campo: 0 for campo in campos}
-
-    goles_favor = 0
-    goles_contra = 0
-    partidos_con_estadisticas = 0
-
-    for partido in ultimos:
-        local = partido.get("home_slug", "").lower() == slug
-        visitante = partido.get("away_slug", "").lower() == slug
-
-        if not local and not visitante:
-            continue
-
-        if local:
-            goles_favor += float(partido["home_score"])
-            goles_contra += float(partido["away_score"])
-        else:
-            goles_favor += float(partido["away_score"])
-            goles_contra += float(partido["home_score"])
-
-        fixture_id = partido.get("id")
-
-        if not fixture_id:
-            continue
-
-        try:
-            estadisticas = consultar(
-                f"https://sportapi.ai/api/fixtures/{fixture_id}/stats"
-            )
-        except (HTTPError, URLError, TimeoutError):
-            continue
-
-        if not estadisticas.get("success") or not estadisticas.get("available"):
-            continue
-
-        datos = estadisticas.get("data", {})
-        lado = "home" if local else "away"
-        valores = datos.get(lado, {})
-
-        if not valores:
-            continue
-
-        partidos_con_estadisticas += 1
-
-        for campo in campos:
-            valor = valores.get(campo)
-            if isinstance(valor, (int, float)):
-                totales[campo] += valor
-                cantidades[campo] += 1
-
-    cantidad = len(ultimos)
-
-    promedios = {
-        "goals_for": round(goles_favor / cantidad, 2),
-        "goals_against": round(goles_contra / cantidad, 2)
-    }
-
-    for campo in campos:
-        promedios[campo] = (
-            round(totales[campo] / cantidades[campo], 2)
-
-@app.get('/api/team/{slug}/averages12')
-def team_averages12(slug: str):
-    key = os.getenv("SPORTAPI_KEY")
-
-    if not key:
-        raise HTTPException(status_code=500, detail="Falta SPORTAPI_KEY")
-
-    slug = slug.strip().lower()
-
-    if not slug or any(not (c.isalnum() or c == "-") for c in slug):
-        raise HTTPException(status_code=400, detail="Nombre de equipo no válido")
-
-    headers = {"X-Api-Key": key}
-
-    def consultar(url):
-        req = Request(url, headers=headers)
-        with urlopen(req, timeout=25) as response:
-            return json.loads(response.read().decode("utf-8"))
-
-    try:
-        equipo = consultar(
-            f"https://sportapi.ai/api/teams/slug/{slug}"
+        raise HTTPException(
+            status_code=404,
+            detail="No hay partidos terminados."
         )
-    except HTTPError as error:
-        raise HTTPException(status_code=error.code, detail="Error buscando equipo")
-    except (URLError, TimeoutError):
-        raise HTTPException(status_code=502, detail="No se pudo conectar con SportAPI")
 
-    if not equipo.get("success"):
-        raise HTTPException(status_code=404, detail="Equipo no encontrado")
-
-    partidos = equipo.get("results", [])
-
-    terminados = [
-        m for m in partidos
-        if m.get("status") in ("FT", "AET", "PENS")
-        and m.get("home_score") is not None
-        and m.get("away_score") is not None
-    ]
-
-    terminados.sort(key=lambda m: m.get("date", ""), reverse=True)
-    ultimos = terminados[:12]
-
-    if not ultimos:
-        raise HTTPException(status_code=404, detail="No hay partidos terminados")
-
+    # Campos documentados por SportAPI
     campos = [
         "shots",
         "shots_on_target",
@@ -367,25 +284,43 @@ def team_averages12(slug: str):
         "yellow_cards"
     ]
 
-    totales = {campo: 0 for campo in campos}
-    cantidades = {campo: 0 for campo in campos}
+    totales = {
+        campo: 0 for campo in campos
+    }
 
+    cantidades = {
+        campo: 0 for campo in campos
+    }
+
+    # Eventos
     totales["red_cards"] = 0
     cantidades["red_cards"] = 0
+
     totales["assists"] = 0
     cantidades["assists"] = 0
 
     goles_favor = 0
     goles_contra = 0
+
     partidos_con_estadisticas = 0
+    partidos_con_eventos = 0
 
     for partido in ultimos:
-        local = partido.get("home_slug", "").lower() == slug
-        visitante = partido.get("away_slug", "").lower() == slug
+
+        local = (
+            partido.get("home_slug", "").lower() == slug
+        )
+
+        visitante = (
+            partido.get("away_slug", "").lower() == slug
+        )
 
         if not local and not visitante:
             continue
 
+        lado = "home" if local else "away"
+
+        # Goles
         if local:
             goles_favor += float(partido["home_score"])
             goles_contra += float(partido["away_score"])
@@ -398,114 +333,244 @@ def team_averages12(slug: str):
         if not fixture_id:
             continue
 
+        # ------------------------------------------
+        # ESTADÍSTICAS DEL PARTIDO
+        # ------------------------------------------
+
         try:
-            estadisticas = consultar(
-                f"https://sportapi.ai/api/fixtures/{fixture_id}/stats"
+            estadisticas = consultar_sportapi(
+                f"/fixtures/{fixture_id}/stats"
             )
-        except (HTTPError, URLError, TimeoutError):
-            estadisticas = {}
 
-        if estadisticas.get("success") and estadisticas.get("available"):
-            datos = estadisticas.get("data", {})
-            lado = "home" if local else "away"
-            valores = datos.get(lado, {})
+            if (
+                estadisticas.get("success")
+                and estadisticas.get("available")
+            ):
 
-            if valores:
-                partidos_con_estadisticas += 1
+                datos = estadisticas.get("data", {})
+                valores = datos.get(lado, {})
 
-                for campo in campos:
-                    valor = valores.get(campo)
-                    if isinstance(valor, (int, float)):
-                        totales[campo] += valor
-                        cantidades[campo] += 1
+                if isinstance(valores, dict) and valores:
+
+                    partidos_con_estadisticas += 1
+
+                    for campo in campos:
+
+                        valor = valores.get(campo)
+
+                        if isinstance(valor, (int, float)):
+                            totales[campo] += valor
+                            cantidades[campo] += 1
+
+        except HTTPException:
+            pass
+
+        # ------------------------------------------
+        # EVENTOS: ROJAS Y ASISTENCIAS
+        # ------------------------------------------
 
         try:
-            eventos = consultar(
-                f"https://sportapi.ai/api/fixtures/{fixture_id}/events"
+            eventos = consultar_sportapi(
+                f"/fixtures/{fixture_id}/events"
             )
 
             if eventos.get("success"):
+
                 lista_eventos = eventos.get("data", [])
 
-                rojas = sum(
-                    1 for e in lista_eventos
-                    if e.get("team_side") == ("home" if local else "away")
-                    and e.get("event_type") in ("red_card", "second_yellow")
-                )
+                if isinstance(lista_eventos, list):
 
-                asistencias = sum(
-                    1 for e in lista_eventos
-                    if e.get("team_side") == ("home" if local else "away")
-                    and e.get("event_type") == "assist"
-                )
+                    partidos_con_eventos += 1
 
-                totales["red_cards"] += rojas
-                cantidades["red_cards"] += 1
-                totales["assists"] += asistencias
-                cantidades["assists"] += 1
+                    rojas = 0
+                    asistencias = 0
 
-        except (HTTPError, URLError, TimeoutError):
+                    for evento in lista_eventos:
+
+                        if not isinstance(evento, dict):
+                            continue
+
+                        if evento.get("team_side") != lado:
+                            continue
+
+                        tipo = str(
+                            evento.get("event_type", "")
+                        ).lower()
+
+                        extra = str(
+                            evento.get("extra_info") or ""
+                        ).lower()
+
+                        if tipo in (
+                            "red_card",
+                            "second_yellow"
+                        ):
+                            rojas += 1
+
+                        if (
+                            tipo == "assist"
+                            or "assist" in extra
+                        ):
+                            asistencias += 1
+
+                    totales["red_cards"] += rojas
+                    cantidades["red_cards"] += 1
+
+                    totales["assists"] += asistencias
+                    cantidades["assists"] += 1
+
+        except HTTPException:
             pass
+
+    # ------------------------------------------
+    # CÁLCULO DE PROMEDIOS
+    # ------------------------------------------
 
     cantidad = len(ultimos)
 
     promedios = {
-        "goals_for": round(goles_favor / cantidad, 2),
-        "goals_against": round(goles_contra / cantidad, 2)
+        "goals_for": round(
+            goles_favor / cantidad, 2
+        ),
+        "goals_against": round(
+            goles_contra / cantidad, 2
+        )
     }
 
     for campo in campos + ["red_cards", "assists"]:
+
         promedios[campo] = (
-            round(totales[campo] / cantidades[campo], 2)
-            if cantidades[campo] else None
+            round(
+                totales[campo] / cantidades[campo],
+                2
+            )
+            if cantidades[campo] > 0
+            else None
         )
 
     return {
         "team": slug,
         "matches_found": cantidad,
         "stats_matches_found": partidos_con_estadisticas,
+        "events_matches_found": partidos_con_eventos,
         "averages": promedios,
         "corners": None,
-        "message": "Promedios calculados con los datos disponibles de SportAPI."
+        "message": (
+            "Promedios calculados con los datos "
+            "disponibles de SportAPI."
+        )
     }
 
 
-@app.post('/api/analyze')
+# --------------------------------------------------
+# ANALIZADOR DEPORTIVO
+# --------------------------------------------------
+
+@app.post("/api/analyze")
 def analyze(data: MatchInput):
-    if data.home_team.strip().lower() == data.away_team.strip().lower():
-        raise HTTPException(status_code=400, detail='Selecciona dos equipos diferentes.')
+
+    if (
+        data.home_team.strip().lower()
+        == data.away_team.strip().lower()
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Selecciona dos equipos diferentes."
+        )
 
     # Goles esperados
-    lh = max(0.05, (data.home_scored + data.away_conceded) / 2)
-    la = max(0.05, (data.away_scored + data.home_conceded) / 2)
+    lh = max(
+        0.05,
+        (data.home_scored + data.away_conceded) / 2
+    )
 
-    ph = [poisson(lh, i) for i in range(11)]
-    pa = [poisson(la, i) for i in range(11)]
+    la = max(
+        0.05,
+        (data.away_scored + data.home_conceded) / 2
+    )
+
+    ph = [
+        poisson(lh, i) for i in range(11)
+    ]
+
+    pa = [
+        poisson(la, i) for i in range(11)
+    ]
+
     total = sum(ph) * sum(pa)
 
-    home_win = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i > j) / total
-    draw = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i == j) / total
-    away_win = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i < j) / total
+    home_win = sum(
+        ph[i] * pa[j]
+        for i in range(11)
+        for j in range(11)
+        if i > j
+    ) / total
 
+    draw = sum(
+        ph[i] * pa[j]
+        for i in range(11)
+        for j in range(11)
+        if i == j
+    ) / total
+
+    away_win = sum(
+        ph[i] * pa[j]
+        for i in range(11)
+        for j in range(11)
+        if i < j
+    ) / total
+
+    # Mercados de goles
     over = {}
+
     for line in (0.5, 1.5, 2.5, 3.5):
-        p = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i + j > line) / total
-        over[str(line)] = p
 
-    btts = sum(ph[i] * pa[j] for i in range(1, 11) for j in range(1, 11)) / total
+        probability = sum(
+            ph[i] * pa[j]
+            for i in range(11)
+            for j in range(11)
+            if i + j > line
+        ) / total
 
+        over[str(line)] = probability
+
+    # Ambos equipos marcan
+    btts = sum(
+        ph[i] * pa[j]
+        for i in range(1, 11)
+        for j in range(1, 11)
+    ) / total
+
+    # Marcador más probable
     best = max(
-        ((i, j, ph[i] * pa[j]) for i in range(11) for j in range(11)),
+        (
+            (i, j, ph[i] * pa[j])
+            for i in range(11)
+            for j in range(11)
+        ),
         key=lambda x: x[2]
     )
 
+    # Valor esperado
     def ev(prob, odds):
-        return round((prob * odds - 1) * 100, 2) if odds else None
+        return (
+            round((prob * odds - 1) * 100, 2)
+            if odds else None
+        )
 
-    # Nuevos mercados: valores introducidos manualmente
-    corners_total = data.home_corners + data.away_corners
-    cards_total = data.home_cards + data.away_cards
-    shots_total = data.home_shots_on_target + data.away_shots_on_target
+    # Mercados introducidos manualmente
+    corners_total = (
+        data.home_corners + data.away_corners
+    )
+
+    cards_total = (
+        data.home_cards + data.away_cards
+    )
+
+    shots_total = (
+        data.home_shots_on_target
+        + data.away_shots_on_target
+    )
 
     return {
         "home_team": data.home_team.strip(),
@@ -520,10 +585,10 @@ def analyze(data: MatchInput):
             "home_win": round(home_win * 100, 1),
             "draw": round(draw * 100, 1),
             "away_win": round(away_win * 100, 1),
-            "over_0_5": round(over['0.5'] * 100, 1),
-            "over_1_5": round(over['1.5'] * 100, 1),
-            "over_2_5": round(over['2.5'] * 100, 1),
-            "over_3_5": round(over['3.5'] * 100, 1),
+            "over_0_5": round(over["0.5"] * 100, 1),
+            "over_1_5": round(over["1.5"] * 100, 1),
+            "over_2_5": round(over["2.5"] * 100, 1),
+            "over_3_5": round(over["3.5"] * 100, 1),
             "btts": round(btts * 100, 1)
         },
 
@@ -545,12 +610,24 @@ def analyze(data: MatchInput):
             "total": shots_total
         },
 
-        "predicted_score": f"{best[0]}-{best[1]}",
+        "predicted_score": (
+            f"{best[0]}-{best[1]}"
+        ),
 
         "ev": {
-            "over_2_5": ev(over['2.5'], data.odds_over25),
-            "btts": ev(btts, data.odds_btts)
+            "over_2_5": ev(
+                over["2.5"],
+                data.odds_over25
+            ),
+            "btts": ev(
+                btts,
+                data.odds_btts
+            )
         },
 
-        "note": "Goles estimados con Poisson. Corners, tarjetas y tiros a puerta son promedios manuales, no probabilidades basadas en datos históricos."
+        "note": (
+            "Goles estimados con Poisson. "
+            "Corners, tarjetas y tiros a puerta "
+            "son valores introducidos en el análisis."
+        )
     }
