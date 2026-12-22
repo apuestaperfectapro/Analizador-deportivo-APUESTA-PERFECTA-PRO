@@ -108,6 +108,7 @@ Los resultados aparecerán aquí.
 </div>
 
 <script>
+
 async function analizar(){
 
 const boton=document.getElementById("btnAnalizar");
@@ -127,45 +128,48 @@ alert("Selecciona dos equipos diferentes.");
 return;
 }
 
-const campos=[
-"gfL","gcL","gfV","gcV",
-"cornL","cornV","cardL","cardV",
-"shotsL","shotsV"
-];
-
-for(const id of campos){
-const campo=document.getElementById(id);
-const n=Number(campo.value);
-const max=id.startsWith("gf")||id.startsWith("gc")?10:
-id.startsWith("corn")?30:
-id.startsWith("card")?15:30;
-
-if(campo.value.trim()==="" || !Number.isFinite(n) || n<0 || n>max){
-alert("Revisa los promedios introducidos.");
-return;
+function crearSlug(nombre){
+return nombre.normalize("NFD")
+.replace(/[\u0300-\u036f]/g,"")
+.toLowerCase().trim()
+.replace(/[^a-z0-9]+/g,"-")
+.replace(/^-|-$/g,"");
 }
-}
+
+boton.disabled=true;
+boton.textContent="BUSCANDO ESTADÍSTICAS...";
+resultado.innerHTML="<h2>Consultando estadísticas...</h2>";
+
+try{
+
+const [resL,resV]=await Promise.all([
+fetch("/api/team/"+crearSlug(nombreL)+"/averages12"),
+fetch("/api/team/"+crearSlug(nombreV)+"/averages12")
+]);
+
+const equipoL=await resL.json();
+const equipoV=await resV.json();
+
+if(!resL.ok) throw new Error("No se encontraron datos de "+nombreL);
+if(!resV.ok) throw new Error("No se encontraron datos de "+nombreV);
+
+const aL=equipoL.averages;
+const aV=equipoV.averages;
 
 const datos={
 home_team:nombreL,
 away_team:nombreV,
-home_scored:valor("gfL"),
-home_conceded:valor("gcL"),
-away_scored:valor("gfV"),
-away_conceded:valor("gcV"),
+home_scored:aL.goals_for,
+home_conceded:aL.goals_against,
+away_scored:aV.goals_for,
+away_conceded:aV.goals_against,
 home_corners:valor("cornL"),
 away_corners:valor("cornV"),
-home_cards:valor("cardL"),
-away_cards:valor("cardV"),
-home_shots_on_target:valor("shotsL"),
-away_shots_on_target:valor("shotsV")
+home_cards:aL.yellow_cards ?? valor("cardL"),
+away_cards:aV.yellow_cards ?? valor("cardV"),
+home_shots_on_target:aL.shots_on_target ?? valor("shotsL"),
+away_shots_on_target:aV.shots_on_target ?? valor("shotsV")
 };
-
-boton.disabled=true;
-boton.textContent="ANALIZANDO...";
-resultado.innerHTML="<h2>Consultando el servidor...</h2>";
-
-try{
 
 const respuesta=await fetch("/api/analyze",{
 method:"POST",
@@ -175,103 +179,71 @@ body:JSON.stringify(datos)
 
 const data=await respuesta.json();
 
-if(!respuesta.ok){
-throw new Error(data.detail || "No se pudo realizar el análisis.");
-}
+if(!respuesta.ok) throw new Error(data.detail || "Error al analizar");
 
 const p=data.probabilities;
 const pct=n=>Number(n).toFixed(1)+"%";
 
 resultado.innerHTML=`
-
-<h2>📊 ANÁLISIS DEL PARTIDO</h2>
-
-<p><strong>${escapar(data.home_team)}</strong> vs
-<strong>${escapar(data.away_team)}</strong></p>
+<h2>📊 ANÁLISIS AUTOMÁTICO</h2>
+<p><strong>${escapar(nombreL)}</strong> vs <strong>${escapar(nombreV)}</strong></p>
 
 <hr>
-<h2>⚽ GOLES ESPERADOS</h2>
-
-<div class="result">
-Local: <strong>${data.expected_goals.home}</strong><br>
-Visitante: <strong>${data.expected_goals.away}</strong>
-</div>
+<h2>PARTIDOS CONSULTADOS</h2>
+<p>${escapar(nombreL)}: ${equipoL.matches_found} partidos; ${equipoL.stats_matches_found} con estadísticas.</p>
+<p>${escapar(nombreV)}: ${equipoV.matches_found} partidos; ${equipoV.stats_matches_found} con estadísticas.</p>
 
 <hr>
-<h2>🏆 RESULTADO 1X2</h2>
-
-<div class="result">
-Victoria local: <strong>${pct(p.home_win)}</strong><br>
-Empate: <strong>${pct(p.draw)}</strong><br>
-Victoria visitante: <strong>${pct(p.away_win)}</strong>
-</div>
+<h2>PROMEDIOS HISTÓRICOS</h2>
+<p>${escapar(nombreL)}: goles a favor ${aL.goals_for}, goles en contra ${aL.goals_against}, tiros a puerta ${aL.shots_on_target}, amarillas ${aL.yellow_cards ?? "Sin dato"}.</p>
+<p>${escapar(nombreV)}: goles a favor ${aV.goals_for}, goles en contra ${aV.goals_against}, tiros a puerta ${aV.shots_on_target}, amarillas ${aV.yellow_cards ?? "Sin dato"}.</p>
 
 <hr>
-<h2>⚽ MERCADOS DE GOLES</h2>
-
-<div class="result">
-Más de 0.5: <strong>${pct(p.over_0_5)}</strong><br>
-Más de 1.5: <strong>${pct(p.over_1_5)}</strong><br>
-Más de 2.5: <strong>${pct(p.over_2_5)}</strong><br>
-Más de 3.5: <strong>${pct(p.over_3_5)}</strong><br>
-Ambos anotan: <strong>${pct(p.btts)}</strong><br>
-Ambos no anotan: <strong>${pct(100-p.btts)}</strong>
-</div>
+<h2>RESULTADO 1X2</h2>
+<p>Victoria local: <strong>${pct(p.home_win)}</strong></p>
+<p>Empate: <strong>${pct(p.draw)}</strong></p>
+<p>Victoria visitante: <strong>${pct(p.away_win)}</strong></p>
 
 <hr>
-<h2>🚩 CÓRNERS</h2>
-
-<div class="result">
-${escapar(data.home_team)}:
-<strong>${data.corners.home}</strong><br>
-${escapar(data.away_team)}:
-<strong>${data.corners.away}</strong><br>
-Total: <strong>${data.corners.total}</strong>
-</div>
+<h2>MERCADOS DE GOLES</h2>
+<p>Más de 0.5: ${pct(p.over_0_5)}</p>
+<p>Más de 1.5: ${pct(p.over_1_5)}</p>
+<p>Más de 2.5: ${pct(p.over_2_5)}</p>
+<p>Más de 3.5: ${pct(p.over_3_5)}</p>
+<p>Ambos anotan: ${pct(p.btts)}</p>
+<p>Ambos no anotan: ${pct(100-p.btts)}</p>
 
 <hr>
-<h2>🟨 TARJETAS</h2>
-
-<div class="result">
-${escapar(data.home_team)}:
-<strong>${data.cards.home}</strong><br>
-${escapar(data.away_team)}:
-<strong>${data.cards.away}</strong><br>
-Total: <strong>${data.cards.total}</strong>
-</div>
+<h2>CÓRNERS</h2>
+<p>${data.corners.home} local | ${data.corners.away} visitante | Total: ${data.corners.total}</p>
+<p><small>Los córners siguen siendo manuales porque la API no está entregando ese dato.</small></p>
 
 <hr>
-<h2>🎯 TIROS A PUERTA</h2>
-
-<div class="result">
-${escapar(data.home_team)}:
-<strong>${data.shots_on_target.home}</strong><br>
-${escapar(data.away_team)}:
-<strong>${data.shots_on_target.away}</strong><br>
-Total: <strong>${data.shots_on_target.total}</strong>
-</div>
+<h2>TARJETAS</h2>
+<p>${data.cards.home} local | ${data.cards.away} visitante | Total: ${data.cards.total}</p>
 
 <hr>
-<h2>🔮 MARCADOR PROBABLE</h2>
-<p style="font-size:25px;text-align:center">
-<strong>${escapar(data.predicted_score)}</strong>
-</p>
+<h2>TIROS A PUERTA</h2>
+<p>${data.shots_on_target.home} local | ${data.shots_on_target.away} visitante | Total: ${data.shots_on_target.total}</p>
 
-<p><small>${escapar(data.note)}</small></p>
+<hr>
+<h2>MARCADOR PROBABLE</h2>
+<p style="font-size:25px;text-align:center"><strong>${escapar(data.predicted_score)}</strong></p>
+
+<p><small>Estimaciones matemáticas, no garantías de resultados.</small></p>
 `;
 
 }catch(error){
 
-resultado.innerHTML=`
-<h2>⚠️ ERROR EN EL ANÁLISIS</h2>
-<p>${escapar(error.message)}</p>
-`;
+resultado.innerHTML="<h2>⚠️ ERROR</h2><p>"+escapar(error.message)+"</p>";
 
 }finally{
 boton.disabled=false;
 boton.textContent="📊 ANALIZAR PARTIDO";
 }
 }
+
+
 
 function escapar(valor){
 return String(valor).replace(/[&<>"']/g,c=>({
