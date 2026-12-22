@@ -184,6 +184,7 @@ def partido_terminado(partido):
         and partido.get("away_score") is not None
     )
 
+
 # --------------------------------------------------
 # SELECTOR AUTOMÁTICO DE LIGAS Y EQUIPOS
 # --------------------------------------------------
@@ -233,6 +234,10 @@ def obtener_ligas():
     }
 
 
+# --------------------------------------------------
+# EQUIPOS Y PRÓXIMOS PARTIDOS DE CADA LIGA
+# --------------------------------------------------
+
 @app.get("/api/leagues/{league_id}/teams")
 def obtener_equipos_liga(league_id: int):
 
@@ -254,14 +259,90 @@ def obtener_equipos_liga(league_id: int):
 
     equipos = result.get("teams", [])
 
+    partidos_originales = result.get(
+        "upcoming_fixtures", []
+    )
+
+    proximos_partidos = []
+
+    for partido in partidos_originales:
+
+        if not isinstance(partido, dict):
+            continue
+
+        local = (
+            partido.get("home_team")
+            or partido.get("equipo_local")
+            or partido.get("home")
+            or ""
+        )
+
+        visitante = (
+            partido.get("away_team")
+            or partido.get("equipo_visitante")
+            or partido.get("away")
+            or ""
+        )
+
+        if isinstance(local, dict):
+            local = local.get("name", "")
+
+        if isinstance(visitante, dict):
+            visitante = visitante.get("name", "")
+
+        fecha = (
+            partido.get("date")
+            or partido.get("fecha")
+            or ""
+        )
+
+        fecha_hora = (
+            partido.get("datetime")
+            or partido.get("fecha_hora")
+            or fecha
+        )
+
+        etapa = (
+            partido.get("stage")
+            or partido.get("etapa")
+            or ""
+        )
+
+        if local and visitante:
+
+            proximos_partidos.append({
+
+                "id": partido.get("id"),
+
+                "date": fecha,
+
+                "datetime": fecha_hora,
+
+                "stage": etapa,
+
+                "home_team": str(local),
+
+                "away_team": str(visitante)
+            })
+
     return {
-    "success": True,
-    "league": result.get("name"),
-    "league_id": league_id,
-    "total": len(equipos),
-    "upcoming_fixtures": result.get("upcoming_fixtures", []),
-    "teams": equipos
+
+        "success": True,
+
+        "league": result.get("name"),
+
+        "league_id": league_id,
+
+        "total": len(equipos),
+
+        "fixtures_total": len(proximos_partidos),
+
+        "upcoming_fixtures": proximos_partidos,
+
+        "teams": equipos
     }
+
+
 # --------------------------------------------------
 # OBTENER LOS ÚLTIMOS 12 PARTIDOS
 # --------------------------------------------------
@@ -308,8 +389,6 @@ def obtener_ultimos_partidos(slug: str):
 
         except HTTPException as error:
 
-            # Si falla el respaldo, conservamos los resultados
-            # que ya entregó la búsqueda por slug.
             if error.status_code == 429:
                 raise error
 
@@ -333,7 +412,6 @@ def obtener_ultimos_partidos(slug: str):
         if partido_id in vistos:
             continue
 
-        # Comprobar que el encuentro pertenece al equipo
         home_id = partido.get("home_id")
         away_id = partido.get("away_id")
 
@@ -378,7 +456,6 @@ def obtener_ultimos_partidos(slug: str):
 
         else:
 
-            # La lista procede del endpoint específico del equipo.
             pertenece = fuente_id
 
         if not pertenece:
@@ -389,7 +466,6 @@ def obtener_ultimos_partidos(slug: str):
 
         vistos.add(partido_id)
 
-        # Normalizar los nombres para calcular estadísticas
         if not home_slug and home_name == nombre_equipo:
             partido["home_slug"] = slug
 
