@@ -14,15 +14,28 @@ BASE = Path(__file__).resolve().parent
 app = FastAPI(title="APUESTA PERFECTA PRO", version="0.2.0")
 app.mount('/static', StaticFiles(directory=BASE / 'static'), name='static')
 
+
 class MatchInput(BaseModel):
     home_team: str = Field(min_length=1, max_length=80)
     away_team: str = Field(min_length=1, max_length=80)
+
     home_scored: float = Field(ge=0, le=10)
     home_conceded: float = Field(ge=0, le=10)
     away_scored: float = Field(ge=0, le=10)
     away_conceded: float = Field(ge=0, le=10)
+
+    home_corners: float = Field(default=5, ge=0, le=30)
+    away_corners: float = Field(default=5, ge=0, le=30)
+
+    home_cards: float = Field(default=2, ge=0, le=15)
+    away_cards: float = Field(default=2, ge=0, le=15)
+
+    home_shots_on_target: float = Field(default=5, ge=0, le=30)
+    away_shots_on_target: float = Field(default=4, ge=0, le=30)
+
     odds_over25: float | None = Field(default=None, gt=1, le=100)
     odds_btts: float | None = Field(default=None, gt=1, le=100)
+
 
 def poisson(lam: float, k: int) -> float:
     return exp(-lam) * (lam ** k) / factorial(k)
