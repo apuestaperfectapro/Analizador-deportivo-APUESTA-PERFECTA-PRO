@@ -1,10 +1,10 @@
-
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from math import exp, factorial
 from pathlib import Path
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
@@ -17,7 +17,7 @@ BASE = Path(__file__).resolve().parent
 
 app = FastAPI(
     title="APUESTA PERFECTA PRO",
-    version="0.4.2"
+    version="0.4.3"
 )
 
 app.mount(
@@ -240,7 +240,7 @@ def obtener_ligas():
 
 
 # --------------------------------------------------
-# NUEVO: TABLA DE POSICIONES DE UNA LIGA
+# TABLA DE POSICIONES DE UNA LIGA
 # --------------------------------------------------
 
 @app.get("/api/leagues/{league_id}/standings")
@@ -549,7 +549,7 @@ def health():
     return {
         "status": "ok",
         "app": "APUESTA PERFECTA PRO",
-        "version": "0.4.2"
+        "version": "0.4.3"
     }
 
 
@@ -878,6 +878,230 @@ def team_averages12(slug: str):
             f"{cantidad} partidos terminados disponibles. "
             "Las estadísticas se promedian sobre los "
             "encuentros que tienen datos disponibles."
+        )
+    }
+
+
+# --------------------------------------------------
+# NUEVO: RANKING DE REMATES DE JUGADORES
+# --------------------------------------------------
+
+@app.get("/api/team/{slug}/shooters")
+def analizar_remates_jugadores(slug: str, limit: int = 10):
+
+    slug = equipo_slug_valido(slug)
+
+    if limit < 1 or limit > 15:
+        raise HTTPException(
+            status_code=400,
+            detail="El límite debe estar entre 1 y 15."
+        )
+
+    # Obtener plantilla y datos del equipo
+    resultado = consultar_sportapi(
+        f"/teams/slug/{slug}"
+    )
+
+    if not resultado.get("success"):
+        raise HTTPException(
+            status_code=404,
+            detail="No se encontró el equipo."
+        )
+
+    equipo = resultado.get("team", {})
+    team_id = equipo.get("id")
+    plantilla = resultado.get("squad", [])
+
+    if not team_id:
+        raise HTTPException(
+            status_code=404,
+            detail="No se encontró el ID del equipo."
+        )
+
+    if not isinstance(plantilla, list) or not plantilla:
+        raise HTTPException(
+            status_code=404,
+            detail="SportAPI no entregó una plantilla disponible para este equipo."
+        )
+
+    # Seleccionar jugadores de campo.
+    # El límite controla cuántas consultas individuales se realizan.
+    jugadores = []
+
+    for jugador in plantilla:
+
+        if not isinstance(jugador, dict):
+            continue
+
+        nombre = (
+            jugador.get("full_name")
+            or jugador.get("name")
+        )
+
+        posicion = str(
+            jugador.get("position", "")
+        ).lower()
+
+        if not nombre:
+            continue
+
+        if "goalkeeper" in posicion or "portero" in posicion:
+            continue
+
+        jugadores.append(jugador)
+
+        if len(jugadores) >= limit:
+            break
+
+    ranking = []
+    jugadores_consultados = 0
+
+    for jugador in jugadores:
+
+        nombre = (
+            jugador.get("full_name")
+            or jugador.get("name")
+        )
+
+        camiseta = jugador.get("jersey_number")
+
+        parametros = {
+            "name": nombre,
+            "team_id": team_id
+        }
+
+        if camiseta is not None:
+            parametros["shirt_number"] = camiseta
+
+        ruta = (
+            "/players/stats?"
+            + urlencode(parametros)
+        )
+
+        try:
+
+            datos = consultar_sportapi(ruta)
+            jugadores_consultados += 1
+
+            if not datos.get("success"):
+                continue
+
+            partidos = datos.get("matches", [])
+
+            if not isinstance(partidos, list):
+                continue
+
+            partidos_con_remates = [
+                p for p in partidos
+                if isinstance(p, dict)
+                and isinstance(p.get("shots_total"), (int, float))
+            ]
+
+            partidos_con_remates.sort(
+                key=lambda p: p.get("date") or "",
+                reverse=True
+            )
+
+            ultimos = partidos_con_remates[:10]
+
+            if not ultimos:
+                continue
+
+            remates = [
+                float(p["shots_total"])
+                for p in ultimos
+            ]
+
+            promedio = sum(remates) / len(remates)
+
+            tiros_arco = [
+                float(p["shots_on_target"])
+                for p in ultimos
+                if isinstance(
+                    p.get("shots_on_target"),
+                    (int, float)
+                )
+            ]
+
+            promedio_arco = (
+                round(
+                    sum(tiros_arco) / len(tiros_arco),
+                    2
+                )
+                if tiros_arco
+                else None
+            )
+
+            ranking.append({
+
+                "player": nombre,
+
+                "position": jugador.get("position"),
+
+                "shirt_number": camiseta,
+
+                "matches_found": len(ultimos),
+
+                "total_shots": round(sum(remates), 1),
+
+                "shots_per_match": round(promedio, 2),
+
+                "shots_on_target_per_match": promedio_arco,
+
+                "last_5_shots": round(
+                    sum(remates[:5]) / min(5, len(remates)),
+                    2
+                ),
+
+                "last_10_shots": round(promedio, 2),
+
+                "matches": [
+                    {
+                        "date": p.get("date"),
+                        "opponent": (
+                            p.get("away_team")
+                            if str(p.get("home_id")) == str(team_id)
+                            else p.get("home_team")
+                        ),
+                        "shots": p.get("shots_total"),
+                        "shots_on_target": p.get("shots_on_target")
+                    }
+                    for p in ultimos
+                ]
+
+            })
+
+        except HTTPException as error:
+
+            if error.status_code == 429:
+                raise error
+
+            # Un jugador sin datos no debe impedir consultar los demás.
+            continue
+
+    ranking.sort(
+        key=lambda p: p["shots_per_match"],
+        reverse=True
+    )
+
+    return {
+
+        "success": True,
+
+        "team": equipo.get("name", slug),
+
+        "team_id": team_id,
+
+        "players_consulted": jugadores_consultados,
+
+        "players_with_shot_data": len(ranking),
+
+        "ranking": ranking,
+
+        "message": (
+            "Ranking ordenado por promedio de remates por partido. "
+            "Se utilizan los últimos 10 partidos disponibles por jugador. "
+            "Los tiros al arco solo aparecen cuando SportAPI los proporciona."
         )
     }
 
