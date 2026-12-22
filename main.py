@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -16,7 +17,7 @@ BASE = Path(__file__).resolve().parent
 
 app = FastAPI(
     title="APUESTA PERFECTA PRO",
-    version="0.4.1"
+    version="0.4.2"
 )
 
 app.mount(
@@ -68,7 +69,7 @@ class MatchInput(BaseModel):
     away_scored: float = Field(ge=0, le=10)
     away_conceded: float = Field(ge=0, le=10)
 
-    # Campos originales
+    # CAMPOS ORIGINALES
     home_corners: float = Field(default=5, ge=0, le=30)
     away_corners: float = Field(default=5, ge=0, le=30)
 
@@ -78,7 +79,7 @@ class MatchInput(BaseModel):
     home_shots_on_target: float = Field(default=5, ge=0, le=30)
     away_shots_on_target: float = Field(default=4, ge=0, le=30)
 
-    # Compatibilidad con el frontend
+    # COMPATIBILIDAD CON EL FRONTEND
     home_corners_avg: float | None = Field(default=None, ge=0, le=30)
     away_corners_avg: float | None = Field(default=None, ge=0, le=30)
 
@@ -88,7 +89,7 @@ class MatchInput(BaseModel):
     home_shots_on_target_avg: float | None = Field(default=None, ge=0, le=30)
     away_shots_on_target_avg: float | None = Field(default=None, ge=0, le=30)
 
-    # NUEVO: FALTAS
+    # FALTAS
     home_fouls_avg: float | None = Field(default=None, ge=0, le=60)
     away_fouls_avg: float | None = Field(default=None, ge=0, le=60)
 
@@ -227,7 +228,8 @@ def obtener_ligas():
                 "name": liga.get("name"),
                 "country": nombre_pais,
                 "teams_count": liga.get("teams_count", 0),
-                "has_fixtures": liga.get("has_fixtures", False)
+                "has_fixtures": liga.get("has_fixtures", False),
+                "has_standings": liga.get("has_standings", False)
             })
 
     return {
@@ -235,6 +237,32 @@ def obtener_ligas():
         "total": len(ligas),
         "leagues": ligas
     }
+
+
+# --------------------------------------------------
+# NUEVO: TABLA DE POSICIONES DE UNA LIGA
+# --------------------------------------------------
+
+@app.get("/api/leagues/{league_id}/standings")
+def obtener_clasificacion(league_id: int):
+
+    if league_id <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="ID de liga no válido."
+        )
+
+    result = consultar_sportapi(
+        f"/standings/{league_id}"
+    )
+
+    if not result.get("success"):
+        raise HTTPException(
+            status_code=404,
+            detail="No hay clasificación disponible para esta liga."
+        )
+
+    return result
 
 
 # --------------------------------------------------
@@ -375,7 +403,7 @@ def obtener_ultimos_partidos(slug: str):
 
     partidos_id = []
 
-    # Segunda fuente: búsqueda mediante ID
+    # SEGUNDA FUENTE: BÚSQUEDA MEDIANTE ID
     if team_id:
 
         try:
@@ -521,7 +549,7 @@ def health():
     return {
         "status": "ok",
         "app": "APUESTA PERFECTA PRO",
-        "version": "0.4.1"
+        "version": "0.4.2"
     }
 
 
@@ -594,6 +622,7 @@ def fixture_stats(fixture_id: int):
         )
 
     return result
+
 
 # --------------------------------------------------
 # EVENTOS DE UN PARTIDO
@@ -951,7 +980,7 @@ def analyze(data: MatchInput):
             if odds else None
         )
 
-    # CÓRNERS
+    # CÓRNERS MANUALES
     home_corners = (
         data.home_corners_avg
         if data.home_corners_avg is not None
