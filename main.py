@@ -953,7 +953,23 @@ def analyze(data: MatchInput):
         if data.home_shots_on_target_avg is not None
         else data.home_shots_on_target
     )
+    away_shots = (
+        data.away_shots_on_target_avg
+        if data.away_shots_on_target_avg is not None
+        else data.away_shots_on_target
+    )
 
+    home_fouls = (
+        data.home_fouls_avg
+        if data.home_fouls_avg is not None
+        else 0
+    )
+
+    away_fouls = (
+        data.away_fouls_avg
+        if data.away_fouls_avg is not None
+        else 0
+    )
     away_shots = (
         data.away_shots_on_target_avg
         if data.away_shots_on_target_avg is not None
