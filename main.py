@@ -233,8 +233,17 @@ def team_averages12(slug: str):
         raise HTTPException(status_code=404, detail="No hay partidos terminados")
 
     campos = [
-        "shots", "shots_on_target", "shots_off_target",
-        "yellow_cards", "red_cards", "fouls", "saves"
+    "shots",
+    "shots_on_target",
+    "shots_off_target",
+    "yellow_cards",
+    "red_cards",
+    "fouls",
+    "saves",
+    "total_passes",
+    "pass_accuracy",
+    "tackles",
+    "tackle_success"
     ]
 
     totales = {campo: 0 for campo in campos}
