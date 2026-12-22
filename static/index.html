@@ -117,6 +117,63 @@ button:active{transform:scale(.99)}
   background:#168D62;color:white;font-weight:bold;
 }
 footer{text-align:center;color:var(--muted);font-size:11px;padding:12px}
+
+/* TABLA DE CLASIFICACIÓN */
+.tabla-contenedor{
+  width:100%;
+  overflow-x:auto;
+  margin-top:14px;
+  border:1px solid var(--border);
+  border-radius:10px;
+}
+.tabla-clasificacion{
+  width:100%;
+  min-width:650px;
+  border-collapse:collapse;
+  font-size:12px;
+  text-align:center;
+}
+.tabla-clasificacion th{
+  background:#14263b;
+  color:var(--green);
+  padding:12px 8px;
+  white-space:nowrap;
+}
+.tabla-clasificacion td{
+  padding:11px 8px;
+  border-top:1px solid var(--border);
+  white-space:nowrap;
+}
+.tabla-clasificacion tr:nth-child(even){
+  background:#14263b55;
+}
+.tabla-clasificacion .equipo{
+  text-align:left;
+  font-weight:bold;
+}
+.tabla-clasificacion .puntos{
+  color:var(--green);
+  font-weight:900;
+}
+.forma{
+  display:inline-flex;
+  gap:3px;
+  justify-content:center;
+}
+.forma span{
+  width:19px;
+  height:19px;
+  border-radius:5px;
+  display:inline-grid;
+  place-items:center;
+  font-size:10px;
+  font-weight:bold;
+  color:#07111f;
+}
+.forma .W{background:#10d99a}
+.forma .D{background:#fbbf24}
+.forma .L{background:#fb7185}
+
 @media(max-width:560px){
   body{padding:11px}
   .team-grid{grid-template-columns:1fr}
@@ -144,6 +201,21 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:12px}
     <option value="">Cargando ligas...</option>
   </select>
   <p class="note" id="estadoLigas">Conectando con SportAPI...</p>
+
+  <!-- CLASIFICACIÓN AUTOMÁTICA -->
+  <div class="divider"></div>
+
+  <h2 class="section-title">🏆 TABLA DE CLASIFICACIÓN</h2>
+  <p class="note">
+    Consulta las posiciones, puntos y últimos resultados de los equipos
+    de la liga seleccionada.
+  </p>
+
+  <button id="btnClasificacion" onclick="cargarClasificacion()" disabled>
+    🏆 VER CLASIFICACIÓN
+  </button>
+
+  <div id="resultadoClasificacion"></div>
 
   <div class="divider"></div>
 
@@ -303,6 +375,111 @@ async function cargarLigas(){
   }
 }
 
+/* CARGAR CLASIFICACIÓN DE LA LIGA */
+async function cargarClasificacion(){
+  const ligaId=document.getElementById("liga").value;
+  const boton=document.getElementById("btnClasificacion");
+  const contenedor=document.getElementById("resultadoClasificacion");
+
+  if(!ligaId){
+    contenedor.innerHTML='<div class="error">Primero selecciona una liga.</div>';
+    return;
+  }
+
+  boton.disabled=true;
+  boton.textContent="⏳ CARGANDO CLASIFICACIÓN...";
+  contenedor.innerHTML='<p class="note">Consultando posiciones de los equipos...</p>';
+
+  try{
+    const respuesta=await fetch(
+      API+"/api/leagues/"+encodeURIComponent(ligaId)+"/standings"
+    );
+
+    const datos=await respuesta.json();
+
+    if(!respuesta.ok || !Array.isArray(datos.data)){
+      throw new Error(datos.detail || "No hay clasificación disponible para esta liga.");
+    }
+
+    if(datos.data.length===0){
+      throw new Error("Esta competición todavía no tiene clasificación.");
+    }
+
+    const filas=datos.data.map(item=>{
+      const equipo=item.team || {};
+      const forma=Array.isArray(item.form)?item.form:[];
+
+      const formaHTML=forma.map(partido=>{
+        const resultado=String(partido.result || "").toUpperCase();
+        if(!["W","D","L"].includes(resultado)) return "";
+        return `<span class="${resultado}" title="${
+          resultado==="W"?"Victoria":resultado==="D"?"Empate":"Derrota"
+        }">${resultado}</span>`;
+      }).join("");
+
+      return `
+        <tr>
+          <td>${escapar(item.position)}</td>
+          <td class="equipo">${escapar(equipo.name || "Equipo")}</td>
+          <td>${escapar(item.played)}</td>
+          <td>${escapar(item.won)}</td>
+          <td>${escapar(item.draw)}</td>
+          <td>${escapar(item.lost)}</td>
+          <td>${escapar(item.goals_for)}</td>
+          <td>${escapar(item.goals_against)}</td>
+          <td>${escapar(item.goal_difference)}</td>
+          <td class="puntos">${escapar(item.points)}</td>
+          <td><div class="forma">${formaHTML || "—"}</div></td>
+        </tr>`;
+    }).join("");
+
+    contenedor.innerHTML=`
+      <div class="match-title">${escapar(datos.league?.name || "Clasificación")}</div>
+      <div class="match-sub">
+        Temporada ${escapar(datos.season || "actual")}
+        · ${datos.data.length} equipos
+      </div>
+
+      <div class="tabla-contenedor">
+        <table class="tabla-clasificacion">
+          <thead>
+            <tr>
+              <th>POS</th>
+              <th style="text-align:left">EQUIPO</th>
+              <th>PJ</th>
+              <th>G</th>
+              <th>E</th>
+              <th>P</th>
+              <th>GF</th>
+              <th>GC</th>
+              <th>DG</th>
+              <th>PTS</th>
+              <th>FORMA</th>
+            </tr>
+          </thead>
+          <tbody>${filas}</tbody>
+        </table>
+      </div>
+
+      <p class="note">
+        PJ: partidos jugados · G: ganados · E: empatados · P: perdidos.
+        GF: goles a favor · GC: goles en contra · DG: diferencia de goles.
+        PTS: puntos. Forma: últimos 6 resultados.
+      </p>
+    `;
+
+  }catch(error){
+    contenedor.innerHTML=`
+      <div class="error">
+        No se pudo cargar la clasificación.<br><br>
+        ${escapar(error.message)}
+      </div>`;
+  }finally{
+    boton.disabled=false;
+    boton.textContent="🏆 ACTUALIZAR CLASIFICACIÓN";
+  }
+}
+
 /* CARGAR PRÓXIMOS PARTIDOS */
 function cargarPartidos(partidos){
   const selector=document.getElementById("partido");
@@ -344,10 +521,16 @@ async function cargarEquipos(){
   const estado=document.getElementById("estadoLigas");
   const estadoPartidos=document.getElementById("estadoPartidos");
 
+  const botonClasificacion=document.getElementById("btnClasificacion");
+  const resultadoClasificacion=document.getElementById("resultadoClasificacion");
+
   local.disabled=true;
   visitante.disabled=true;
   partido.disabled=true;
   partidoSeleccionado=null;
+
+  botonClasificacion.disabled=!ligaId;
+  resultadoClasificacion.innerHTML="";
 
   partido.innerHTML='<option value="">Cargando próximos partidos...</option>';
   estadoPartidos.textContent="Consultando próximos encuentros...";
@@ -619,7 +802,6 @@ async function analizar(){
       }
     }
 
-    
     const datos={
       home_team:nombreL,
       away_team:nombreV,
