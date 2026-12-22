@@ -198,6 +198,21 @@ resultado.innerHTML=`
 <p>${escapar(nombreL)}: goles a favor ${aL.goals_for}, goles en contra ${aL.goals_against}, tiros a puerta ${aL.shots_on_target}, amarillas ${aL.yellow_cards ?? "Sin dato"}.</p>
 <p>${escapar(nombreV)}: goles a favor ${aV.goals_for}, goles en contra ${aV.goals_against}, tiros a puerta ${aV.shots_on_target}, amarillas ${aV.yellow_cards ?? "Sin dato"}.</p>
 
+<p><strong>${escapar(nombreL)}</strong></p>
+<p>Goles a favor: ${aL.goals_for} | Goles en contra: ${aL.goals_against}</p>
+<p>Tiros totales: ${aL.shots ?? "Sin dato"} | Tiros a puerta: ${aL.shots_on_target ?? "Sin dato"} | Tiros fuera: ${aL.shots_off_target ?? "Sin dato"}</p>
+<p>Faltas: ${aL.fouls ?? "Sin dato"} | Amarillas: ${aL.yellow_cards ?? "Sin dato"} | Rojas: ${aL.red_cards ?? "Sin dato"}</p>
+<p>Paradas: ${aL.saves ?? "Sin dato"} | Entradas: ${aL.tackles ?? "Sin dato"} | Efectividad entradas: ${aL.tackle_success ?? "Sin dato"}</p>
+<p>Pases: ${aL.total_passes ?? "Sin dato"} | Precisión: ${aL.pass_accuracy ?? "Sin dato"}% | Asistencias: ${aL.assists ?? "Sin dato"}</p>
+
+<hr>
+<p><strong>${escapar(nombreV)}</strong></p>
+<p>Goles a favor: ${aV.goals_for} | Goles en contra: ${aV.goals_against}</p>
+<p>Tiros totales: ${aV.shots ?? "Sin dato"} | Tiros a puerta: ${aV.shots_on_target ?? "Sin dato"} | Tiros fuera: ${aV.shots_off_target ?? "Sin dato"}</p>
+<p>Faltas: ${aV.fouls ?? "Sin dato"} | Amarillas: ${aV.yellow_cards ?? "Sin dato"} | Rojas: ${aV.red_cards ?? "Sin dato"}</p>
+<p>Paradas: ${aV.saves ?? "Sin dato"} | Entradas: ${aV.tackles ?? "Sin dato"} | Efectividad entradas: ${aV.tackle_success ?? "Sin dato"}</p>
+<p>Pases: ${aV.total_passes ?? "Sin dato"} | Precisión: ${aV.pass_accuracy ?? "Sin dato"}% | Asistencias: ${aV.assists ?? "Sin dato"}</p>
+
 <hr>
 <h2>RESULTADO 1X2</h2>
 <p>Victoria local: <strong>${pct(p.home_win)}</strong></p>
