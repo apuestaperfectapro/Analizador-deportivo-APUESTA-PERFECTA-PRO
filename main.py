@@ -184,6 +184,84 @@ def partido_terminado(partido):
         and partido.get("away_score") is not None
     )
 
+# --------------------------------------------------
+# SELECTOR AUTOMÁTICO DE LIGAS Y EQUIPOS
+# --------------------------------------------------
+
+@app.get("/api/leagues")
+def obtener_ligas():
+
+    result = consultar_sportapi("/leagues")
+
+    if not result.get("success"):
+        raise HTTPException(
+            status_code=502,
+            detail="No se pudieron obtener las ligas."
+        )
+
+    paises = result.get("data", [])
+
+    ligas = []
+
+    for pais in paises:
+
+        if not isinstance(pais, dict):
+            continue
+
+        nombre_pais = pais.get("country", "Otros")
+
+        for liga in pais.get("leagues", []):
+
+            if not isinstance(liga, dict):
+                continue
+
+            if not liga.get("id"):
+                continue
+
+            ligas.append({
+                "id": liga["id"],
+                "name": liga.get("name"),
+                "country": nombre_pais,
+                "teams_count": liga.get("teams_count", 0),
+                "has_fixtures": liga.get("has_fixtures", False)
+            })
+
+    return {
+        "success": True,
+        "total": len(ligas),
+        "leagues": ligas
+    }
+
+
+@app.get("/api/leagues/{league_id}/teams")
+def obtener_equipos_liga(league_id: int):
+
+    if league_id <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="ID de liga no válido."
+        )
+
+    result = consultar_sportapi(
+        f"/leagues/{league_id}"
+    )
+
+    if not result.get("success"):
+        raise HTTPException(
+            status_code=404,
+            detail="No se encontró la liga."
+        )
+
+    equipos = result.get("teams", [])
+
+    return {
+        "success": True,
+        "league": result.get("name"),
+        "league_id": league_id,
+        "total": len(equipos),
+        "teams": equipos
+    }
+
 
 # --------------------------------------------------
 # OBTENER LOS ÚLTIMOS 12 PARTIDOS
