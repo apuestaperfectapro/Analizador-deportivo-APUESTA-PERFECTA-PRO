@@ -724,7 +724,8 @@ def team_averages12(slug: str):
 
         try:
             eventos = consultar_sportapi(
-                f"/fixtures/{fixture_id}/events"
+                f"/fixtures/{fixture_id}/events",
+                cache_seconds=86400
             )
 
             if eventos.get("success"):
