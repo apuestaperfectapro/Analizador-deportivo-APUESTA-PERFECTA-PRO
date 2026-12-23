@@ -1,4 +1,3 @@
-
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -178,10 +177,10 @@ def normalizar_partido_en_vivo(partido, league_name=None, league_id=None):
 
     if isinstance(liga, dict):
         liga_nombre = liga.get("name") or league_name
-        liga_id = liga.get("id") or league_id
+        league_id = liga.get("id") or league_id
     else:
         liga_nombre = league_name or str(liga)
-        liga_id = league_id
+        league_id = league_id
 
     return {
         "id": partido.get("id") or partido.get("fixture_id"),
@@ -194,7 +193,7 @@ def normalizar_partido_en_vivo(partido, league_name=None, league_id=None):
         "home_score": home_score,
         "away_score": away_score,
         "league_name": liga_nombre or "Competición no disponible",
-        "league_id": liga_id,
+        "league_id": league_id,
         "stage": partido.get("stage") or partido.get("round") or ""
     }
 
@@ -702,7 +701,8 @@ def team_averages12(slug: str):
 
         try:
             estadisticas = consultar_sportapi(
-                f"/fixtures/{fixture_id}/stats"
+                f"/fixtures/{fixture_id}/stats",
+                cache_seconds=86400
             )
 
             if estadisticas.get("success") and estadisticas.get("available"):
