@@ -8,9 +8,13 @@
 <title>APUESTA PERFECTA PRO</title>
 <style>
 :root{--bg:#07111f;--panel:#101e30;--panel2:#14263b;--green:#10d99a;--green2:#059669;--blue:#38bdf8;--text:#f1f5f9;--muted:#91a4ba;--border:#263b53;--red:#fb7185}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;padding:12px 12px 92px;background:radial-gradient(circle at top,#142b43,var(--bg) 55%);color:var(--text);font-family:Arial,Helvetica,sans-serif}.container{max-width:850px;margin:auto}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;padding:12px 12px 92px;background:radial-gradient(ellipse at 15% 5%,#16456b 0%,transparent 42%),radial-gradient(ellipse at 85% 35%,#075b50 0%,transparent 38%),linear-gradient(145deg,#07111f,#0b1b2d 55%,#07111f);background-size:180% 180%;animation:fondoEstadio 16s ease-in-out infinite;color:var(--text);font-family:Arial,Helvetica,sans-serif;min-height:100vh}
+@keyframes fondoEstadio{0%{background-position:0% 0%}50%{background-position:100% 100%}100%{background-position:0% 0%}}
+.container{max-width:850px;margin:auto}
 header{text-align:center;padding:15px 8px 18px}
-.logo{width:68px;height:68px;border-radius:20px;display:grid;place-items:center;margin:auto auto 10px;background:linear-gradient(145deg,#19edb0,#087b61 65%,#064e40);color:#fff;font-size:25px;font-weight:1000;letter-spacing:-2px;border:2px solid #70f5c8;box-shadow:0 0 12px #10d99a88,0 8px 30px #10d99a55;text-shadow:0 2px 5px #003d2e}
+.logo{width:88px;height:88px;border-radius:22px;display:grid;place-items:center;margin:auto auto 10px;background:linear-gradient(145deg,#142b43,#07111f);border:1px solid #10d99a88;box-shadow:0 0 20px #10d99a55,0 0 45px #38bdf822;overflow:hidden}
+.logo img{width:100%;height:100%;object-fit:contain;padding:5px;filter:drop-shadow(0 3px 7px #0009)}
 h1{font-size:23px;color:var(--green);margin:8px 0}.subtitle{color:var(--muted);font-size:11px;letter-spacing:2px}.status{display:inline-block;margin-top:11px;padding:7px 12px;background:#10d99a18;border:1px solid #10d99a44;color:var(--green);border-radius:20px;font-size:11px}
 .card{background:linear-gradient(145deg,var(--panel),#0d1929);border:1px solid var(--border);padding:16px;border-radius:17px;margin:13px 0;box-shadow:0 10px 30px #0003}.section-title{color:var(--green);font-size:15px;margin:0 0 15px;letter-spacing:.4px}label{display:block;color:var(--muted);font-size:12px;margin:12px 0 6px}input,select{width:100%;padding:13px;border-radius:9px;border:1px solid var(--border);background:#071525;color:white;font-size:15px;outline:none}input:focus,select:focus{border-color:var(--green)}select:disabled{opacity:.55}input::placeholder{color:#61758c}
 .team-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.team-box{background:var(--panel2);border:1px solid var(--border);border-radius:13px;padding:12px}.team-label{font-weight:bold;color:var(--green);font-size:13px}.note{font-size:11px;color:var(--muted);line-height:1.6}
@@ -35,7 +39,7 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
 <body>
 <div class="container">
 <header>
- <div class="logo">AP</div><h1>APUESTA PERFECTA PRO</h1>
+ <div class="logo"><img src="/static/apuesta-perfecta-logo(1).webp" alt="Escudo Apuesta Perfecta"></div><h1>APUESTA PERFECTA PRO</h1>
  <div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO</div>
  <div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div>
 </header>
