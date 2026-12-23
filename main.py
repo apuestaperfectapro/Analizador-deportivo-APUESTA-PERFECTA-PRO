@@ -1,4 +1,3 @@
-
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -17,7 +16,7 @@ import time
 import base64
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.4.6"
+APP_VERSION = "0.4.7"
 
 app = FastAPI(title="APUESTA PERFECTA PRO", version=APP_VERSION)
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
@@ -33,9 +32,14 @@ LIVE_CACHE_SECONDS = 45
 REDIS_URL = os.getenv("UPSTASH_REDIS_REST_URL", "").rstrip("/")
 REDIS_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN", "")
 
+REDIS_LAST_ERROR = None
+
 
 def redis_command(command):
+    global REDIS_LAST_ERROR
+
     if not REDIS_URL or not REDIS_TOKEN:
+        REDIS_LAST_ERROR = "Faltan las variables de entorno."
         return None
 
     try:
@@ -51,12 +55,40 @@ def redis_command(command):
             method="POST"
         )
 
-        with urlopen(req, timeout=4) as response:
-            result = json.loads(response.read().decode("utf-8"))
+        with urlopen(req, timeout=8) as response:
+            response_body = response.read().decode("utf-8")
+            result = json.loads(response_body)
 
+        if isinstance(result, dict) and result.get("error"):
+            REDIS_LAST_ERROR = str(result["error"])[:300]
+            return None
+
+        REDIS_LAST_ERROR = None
         return result.get("result")
 
-    except Exception:
+    except HTTPError as error:
+        try:
+            detail = error.read().decode(
+                "utf-8", errors="replace"
+            )
+        except Exception:
+            detail = "Sin detalles adicionales."
+
+        REDIS_LAST_ERROR = (
+            f"HTTP {error.code}: {detail[:300]}"
+        )
+        return None
+
+    except URLError as error:
+        REDIS_LAST_ERROR = (
+            f"Error de conexión: {str(error.reason)[:200]}"
+        )
+        return None
+
+    except Exception as error:
+        REDIS_LAST_ERROR = (
+            f"{type(error).__name__}: {str(error)[:200]}"
+        )
         return None
 
 
@@ -92,7 +124,6 @@ def cache_decode(value):
 
 
 def cache_get(key, max_age=CACHE_SECONDS):
-    # Primero revisa la caché local.
     item = CACHE.get(key)
 
     if item:
@@ -101,7 +132,6 @@ def cache_get(key, max_age=CACHE_SECONDS):
 
         CACHE.pop(key, None)
 
-    # Si no está localmente, consulta Upstash.
     remoto = redis_command([
         "GET",
         "apuesta-perfecta:" + key
@@ -121,7 +151,6 @@ def cache_get(key, max_age=CACHE_SECONDS):
 
 
 def cache_set(key, data, ttl=CACHE_SECONDS):
-    # Guarda siempre una copia local.
     CACHE[key] = {
         "time": time.time(),
         "data": data
@@ -741,13 +770,18 @@ def health():
 def test_cache():
     result = redis_command(["PING"])
 
+    connected = result == "PONG"
+
     return {
         "configured": bool(REDIS_URL and REDIS_TOKEN),
-        "connected": result == "PONG",
+        "connected": connected,
         "message": (
             "Upstash Redis conectado."
-            if result == "PONG"
+            if connected
             else "No se pudo conectar con Upstash Redis."
+        ),
+        "diagnostic": (
+            None if connected else REDIS_LAST_ERROR
         )
     }
 
