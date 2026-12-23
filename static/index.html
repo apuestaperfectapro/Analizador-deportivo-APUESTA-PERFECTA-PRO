@@ -74,6 +74,15 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
 .warning{background:#f59e0b12;border:1px solid #f59e0b44;padding:12px;border-radius:10px;color:#fbbf24;font-size:12px;line-height:1.6}.error{color:#fda4af;background:#fb718515;border:1px solid #fb718555;padding:13px;border-radius:10px}.telegram{display:block;text-align:center;text-decoration:none;padding:15px;border-radius:12px;margin:18px 0;background:#168D62;color:white;font-weight:bold}footer{text-align:center;color:var(--muted);font-size:11px;padding:12px}
 .tabla-contenedor{width:100%;overflow-x:auto;margin-top:14px;border:1px solid var(--border);border-radius:10px}.tabla-clasificacion{width:100%;min-width:650px;border-collapse:collapse;font-size:12px;text-align:center}.tabla-clasificacion th{background:#14263b;color:var(--green);padding:12px 8px;white-space:nowrap}.tabla-clasificacion td{padding:11px 8px;border-top:1px solid var(--border);white-space:nowrap}.tabla-clasificacion tr:nth-child(even){background:#14263b55}.tabla-clasificacion .equipo{text-align:left;font-weight:bold}.tabla-clasificacion .puntos{color:var(--green);font-weight:900}.forma{display:inline-flex;gap:3px;justify-content:center}.forma span{width:19px;height:19px;border-radius:5px;display:inline-grid;place-items:center;font-size:10px;font-weight:bold;color:#07111f}.forma .W{background:#10d99a}.forma .D{background:#fbbf24}.forma .L{background:#fb7185}
 .shooter-card{background:#14263b;border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0}.shooter-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.shooter-name{font-weight:bold;font-size:13px}.shooter-position{font-size:10px;color:var(--muted);margin-top:4px}.shooter-average{color:var(--green);font-weight:bold;font-size:18px}.shooter-bar{height:9px;background:#263b53;border-radius:10px;overflow:hidden;margin:10px 0}.shooter-bar-fill{height:100%;background:linear-gradient(90deg,#059669,#10d99a);border-radius:10px}.shooter-details{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.shooter-details div{background:#071525;padding:8px 5px;border-radius:8px;text-align:center;font-size:10px;color:var(--muted)}.shooter-details b{display:block;color:var(--green);font-size:14px;margin-top:4px}.shooter-chart{background:#0b1929;border:1px solid var(--border);padding:12px;border-radius:12px;margin:12px 0}.shooter-chart-row{display:grid;grid-template-columns:95px 1fr 28px;gap:8px;align-items:center;margin:10px 0;font-size:11px}.shooter-chart-track{height:12px;background:#263b53;border-radius:10px;overflow:hidden}.shooter-chart-fill{height:100%;background:linear-gradient(90deg,#087b61,#10d99a);border-radius:10px}
+.shooter-market{background:#0b1929;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:10px}
+.shooter-market-title{font-size:11px;font-weight:900;color:var(--green);margin-bottom:8px}
+.shooter-lines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.shooter-line{background:#14263b;border:1px solid var(--border);border-radius:8px;padding:8px}
+.shooter-line span{display:block;font-size:10px;color:var(--muted)}
+.shooter-line b{display:block;font-size:15px;color:var(--green);margin-top:4px}
+.shooter-line small{display:block;font-size:9px;color:var(--muted);margin-top:3px}
+.shooter-unavailable{font-size:10px;color:var(--muted);line-height:1.5}
+
 .page{display:none}.page.active{display:block}.page-heading{font-size:18px;color:var(--green);margin:8px 0 14px}.home-tile{background:#14263b;border:1px solid var(--border);border-radius:13px;padding:15px;margin:9px 0}
 .home-tile b{color:var(--green)}
 .bottom-nav{position:fixed;z-index:50;bottom:0;left:0;right:0;background:#081525f5;border-top:1px solid #2b4058;display:flex;justify-content:flex-start;overflow-x:auto;gap:2px;padding:7px 5px calc(7px + env(safe-area-inset-bottom));backdrop-filter:blur(12px)}.nav-btn{flex:0 0 20%;min-width:66px;max-width:100px;margin:0;padding:7px 2px;background:transparent;color:var(--muted);box-shadow:none;border-radius:9px;font-size:10px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:4px}.nav-btn .ico{font-size:19px}.nav-btn.active{background:#10d99a18;color:var(--green)}
@@ -442,19 +451,55 @@ async function obtenerRematadores(nombre){
  return{team:d.team||nombre,players:jugadores};
 }
 
+function probabilidadRemates(partidos,campo,linea){
+ const valores=partidos
+  .map(p=>numero(p?.[campo]))
+  .filter(v=>v!==null);
+ if(!valores.length)return null;
+ const aciertos=valores.filter(v=>v>linea).length;
+ const porcentaje=aciertos/valores.length*100;
+ const devolucion=linea===2
+  ? valores.filter(v=>v===2).length/valores.length*100
+  : null;
+ return {porcentaje,muestra:valores.length,devolucion};
+}
+function bloqueLineasRemates(partidos,campo,titulo){
+ const lineas=[0.5,1.5,2,2.5];
+ const items=lineas.map(linea=>{
+  const dato=probabilidadRemates(partidos,campo,linea);
+  if(!dato)return `<div class="shooter-line"><span>Más de ${linea.toFixed(1)}</span><b>Sin dato</b><small>SportAPI no entregó este registro</small></div>`;
+  const extra=linea===2
+   ? `<small>2 remates: ${dato.devolucion.toFixed(0)}% posible devolución · ${dato.muestra} partidos</small>`
+   : `<small>Basado en ${dato.muestra} partidos</small>`;
+  return `<div class="shooter-line"><span>Más de ${linea.toFixed(1)}</span><b>${dato.porcentaje.toFixed(1)}%</b>${extra}</div>`;
+ }).join("");
+ return `<div class="shooter-market"><div class="shooter-market-title">${titulo}</div><div class="shooter-lines">${items}</div></div>`;
+}
 function bloqueRematadores(nombre,d){
  const js=d.players||[];
  if(!js.length)return `<h3>${escapar(nombre)}</h3><div class="warning">SportAPI no devolvió estadísticas individuales de remates para este equipo. El análisis general sigue disponible.</div>`;
  const max=Math.max(1,...js.map(j=>numero(j.shots_per_match)||0));
  const tarjetas=js.map((j,i)=>{
-  const n=j.player||j.name||"Jugador",p=numero(j.shots_per_match),a=p===null?0:Math.max(0,Math.min(100,p/max*100));
-  return `<div class="shooter-card"><div class="shooter-top"><div><div class="shooter-name">${i+1}. ${escapar(n)}${j.shirt_number!=null?" · #"+escapar(j.shirt_number):""}</div><div class="shooter-position">${escapar(j.position||"Posición no disponible")}</div></div><div class="shooter-average">${mostrar(p,2)}</div></div><div class="note">Remates promedio por partido</div><div class="shooter-bar"><div class="shooter-bar-fill" style="width:${a}%"></div></div><div class="shooter-details"><div>Últimos 5<b>${mostrar(j.last_5_shots,0)}</b></div><div>Últimos 10<b>${mostrar(j.last_10_shots,0)}</b></div><div>Al arco / partido<b>${mostrar(j.shots_on_target_per_match,2)}</b></div></div></div>`;
+  const n=j.player||j.name||"Jugador";
+  const p=numero(j.shots_per_match);
+  const arco=numero(j.shots_on_target_per_match);
+  const a=p===null?0:Math.max(0,Math.min(100,p/max*100));
+  const partidos=Array.isArray(j.matches)?j.matches:[];
+  const tieneTotales=partidos.some(x=>numero(x?.shots)!==null);
+  const tieneArco=partidos.some(x=>numero(x?.shots_on_target)!==null);
+  const totalHTML=tieneTotales
+   ? bloqueLineasRemates(partidos,"shots","REMATES TOTALES")
+   : `<div class="shooter-market"><div class="shooter-market-title">REMATES TOTALES</div><div class="shooter-unavailable">Sin datos de remates totales en los partidos consultados.</div></div>`;
+  const arcoHTML=tieneArco
+   ? bloqueLineasRemates(partidos,"shots_on_target","REMATES A PUERTA (AL ARCO)")
+   : `<div class="shooter-market"><div class="shooter-market-title">REMATES A PUERTA (AL ARCO)</div><div class="shooter-unavailable">SportAPI no proporcionó datos de remates al arco para este jugador.</div></div>`;
+  return `<div class="shooter-card"><div class="shooter-top"><div><div class="shooter-name">${i+1}. ${escapar(n)}${j.shirt_number!=null?" · #"+escapar(j.shirt_number):""}</div><div class="shooter-position">${escapar(j.position||"Posición no disponible")}</div></div><div class="shooter-average">${mostrar(p,2)}</div></div><div class="note">Promedio de REMATES TOTALES por partido</div><div class="shooter-bar"><div class="shooter-bar-fill" style="width:${a}%"></div></div><div class="shooter-details"><div>Prom. últimos 5<b>${mostrar(j.last_5_shots,2)}</b></div><div>Prom. últimos 10<b>${mostrar(j.last_10_shots,2)}</b></div><div>Prom. A PUERTA<b>${mostrar(arco,2)}</b></div></div>${totalHTML}${arcoHTML}</div>`;
  }).join("");
  const barras=js.map(j=>{
   const p=numero(j.shots_per_match),a=p===null?0:Math.max(0,Math.min(100,p/max*100));
   return `<div class="shooter-chart-row"><span>${escapar(j.player||j.name||"Jugador")}</span><div class="shooter-chart-track"><div class="shooter-chart-fill" style="width:${a}%"></div></div><b>${mostrar(p,1)}</b></div>`;
  }).join("");
- return `<h3>${escapar(nombre)}</h3><p class="note">Jugadores consultados: ${js.length}. Ordenados por promedio de remates.</p><div class="shooter-chart"><b>📊 REMATES POR PARTIDO</b>${barras}</div>${tarjetas}`;
+ return `<h3>${escapar(nombre)}</h3><p class="note">Jugadores consultados: ${js.length}. Ordenados por promedio de REMATES TOTALES. Los porcentajes de las líneas se calculan con los partidos individuales disponibles; no son garantías.</p><div class="shooter-chart"><b>📊 PROMEDIO DE REMATES TOTALES POR PARTIDO</b>${barras}</div>${tarjetas}`;
 }
 
 function barra(nombre,valor){
@@ -485,7 +530,7 @@ async function analizar(){
   const aL=el.averages,aV=ev.averages;let remHTML="";
   try{
    const [rl,rv]=await Promise.all([obtenerRematadores(nl),obtenerRematadores(nv)]);
-   remHTML=`<div class="divider"></div><h2 class="section-title">🎯 REMATES POR JUGADOR</h2>${bloqueRematadores(nl,rl)}<div class="divider"></div>${bloqueRematadores(nv,rv)}`;
+   remHTML=`<div class="divider"></div><h2 class="section-title">🎯 REMATES POR JUGADOR · TOTALES Y A PUERTA</h2>${bloqueRematadores(nl,rl)}<div class="divider"></div>${bloqueRematadores(nv,rv)}`;
    document.getElementById("jugadoresInfo").innerHTML=remHTML;
   }catch(e){
    remHTML=`<div class="warning">No se pudieron consultar estadísticas individuales: ${escapar(e.message)}</div>`;
