@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -13,38 +14,141 @@ from zoneinfo import ZoneInfo
 import os
 import json
 import time
+import base64
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.4.5"
+APP_VERSION = "0.4.6"
 
 app = FastAPI(title="APUESTA PERFECTA PRO", version=APP_VERSION)
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 
 # --------------------------------------------------
-# CACHE: 10 minutos para datos normales; 45 segundos en vivo
+# CACHE LOCAL + UPSTASH REDIS PERSISTENTE
 # --------------------------------------------------
+
 CACHE = {}
 CACHE_SECONDS = 600
 LIVE_CACHE_SECONDS = 45
 
+REDIS_URL = os.getenv("UPSTASH_REDIS_REST_URL", "").rstrip("/")
+REDIS_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN", "")
+
+
+def redis_command(command):
+    if not REDIS_URL or not REDIS_TOKEN:
+        return None
+
+    try:
+        body = json.dumps(command).encode("utf-8")
+
+        req = Request(
+            REDIS_URL,
+            data=body,
+            headers={
+                "Authorization": f"Bearer {REDIS_TOKEN}",
+                "Content-Type": "application/json"
+            },
+            method="POST"
+        )
+
+        with urlopen(req, timeout=4) as response:
+            result = json.loads(response.read().decode("utf-8"))
+
+        return result.get("result")
+
+    except Exception:
+        return None
+
+
+def cache_encode(data):
+    if (
+        isinstance(data, tuple)
+        and len(data) == 2
+        and isinstance(data[0], bytes)
+    ):
+        return json.dumps({
+            "__type": "image",
+            "bytes": base64.b64encode(data[0]).decode("ascii"),
+            "content_type": data[1]
+        })
+
+    return json.dumps(data, ensure_ascii=False)
+
+
+def cache_decode(value):
+    try:
+        data = json.loads(value)
+
+        if isinstance(data, dict) and data.get("__type") == "image":
+            return (
+                base64.b64decode(data["bytes"]),
+                data["content_type"]
+            )
+
+        return data
+
+    except Exception:
+        return None
+
 
 def cache_get(key, max_age=CACHE_SECONDS):
+    # Primero revisa la caché local.
     item = CACHE.get(key)
-    if not item:
-        return None
-    if time.time() - item["time"] > max_age:
+
+    if item:
+        if time.time() - item["time"] <= max_age:
+            return item["data"]
+
         CACHE.pop(key, None)
-        return None
-    return item["data"]
+
+    # Si no está localmente, consulta Upstash.
+    remoto = redis_command([
+        "GET",
+        "apuesta-perfecta:" + key
+    ])
+
+    if remoto is not None:
+        data = cache_decode(remoto)
+
+        if data is not None:
+            CACHE[key] = {
+                "time": time.time(),
+                "data": data
+            }
+            return data
+
+    return None
 
 
-def cache_set(key, data):
-    CACHE[key] = {"time": time.time(), "data": data}
+def cache_set(key, data, ttl=CACHE_SECONDS):
+    # Guarda siempre una copia local.
+    CACHE[key] = {
+        "time": time.time(),
+        "data": data
+    }
+
+    if ttl <= 0:
+        return
+
+    try:
+        encoded = cache_encode(data)
+
+        redis_command([
+            "SET",
+            "apuesta-perfecta:" + key,
+            encoded,
+            "EX",
+            int(ttl)
+        ])
+
+    except Exception:
+        pass
 
 
 # --------------------------------------------------
 # MODELO DE DATOS
 # --------------------------------------------------
+
 class MatchInput(BaseModel):
     home_team: str = Field(min_length=1, max_length=80)
     away_team: str = Field(min_length=1, max_length=80)
@@ -77,19 +181,29 @@ class MatchInput(BaseModel):
 # --------------------------------------------------
 # FUNCIONES GENERALES Y SPORTAPI
 # --------------------------------------------------
+
 def poisson(lam: float, k: int) -> float:
     return exp(-lam) * (lam ** k) / factorial(k)
 
 
-def consultar_sportapi(path: str, timeout: int = 25, cache_seconds: int = CACHE_SECONDS):
+def consultar_sportapi(
+    path: str,
+    timeout: int = 25,
+    cache_seconds: int = CACHE_SECONDS
+):
     cache_key = "sportapi:" + path
     cached = cache_get(cache_key, cache_seconds)
+
     if cached is not None:
         return cached
 
     key = os.getenv("SPORTAPI_KEY")
+
     if not key:
-        raise HTTPException(status_code=500, detail="Falta configurar SPORTAPI_KEY en Render.")
+        raise HTTPException(
+            status_code=500,
+            detail="Falta configurar SPORTAPI_KEY en Render."
+        )
 
     req = Request(
         f"https://sportapi.ai/api{path}",
@@ -99,18 +213,23 @@ def consultar_sportapi(path: str, timeout: int = 25, cache_seconds: int = CACHE_
     try:
         with urlopen(req, timeout=timeout) as response:
             result = json.loads(response.read().decode("utf-8"))
-            cache_set(cache_key, result)
+
+            cache_set(cache_key, result, cache_seconds)
+
             return result
+
     except HTTPError as error:
         if error.code == 429:
             raise HTTPException(
                 status_code=429,
                 detail="Límite de consultas de SportAPI alcanzado. Intenta más tarde."
             )
+
         raise HTTPException(
             status_code=error.code,
             detail="SportAPI rechazó la consulta."
         )
+
     except (URLError, TimeoutError):
         raise HTTPException(
             status_code=502,
@@ -120,8 +239,13 @@ def consultar_sportapi(path: str, timeout: int = 25, cache_seconds: int = CACHE_
 
 def equipo_slug_valido(slug: str) -> str:
     slug = slug.strip().lower()
+
     if not slug or any(not (c.isalnum() or c == "-") for c in slug):
-        raise HTTPException(status_code=400, detail="Nombre de equipo no válido.")
+        raise HTTPException(
+            status_code=400,
+            detail="Nombre de equipo no válido."
+        )
+
     return slug
 
 
@@ -136,10 +260,15 @@ def partido_terminado(partido):
 def nombre_equipo(valor):
     if isinstance(valor, dict):
         return valor.get("name") or valor.get("full_name") or ""
+
     return valor or ""
 
 
-def normalizar_partido_en_vivo(partido, league_name=None, league_id=None):
+def normalizar_partido_en_vivo(
+    partido,
+    league_name=None,
+    league_id=None
+):
     if not isinstance(partido, dict):
         return None
 
@@ -154,6 +283,7 @@ def normalizar_partido_en_vivo(partido, league_name=None, league_id=None):
         partido.get("home_team") or partido.get("home")
         or partido.get("local") or partido.get("home_name")
     )
+
     visitante = (
         partido.get("away_team") or partido.get("away")
         or partido.get("visitor") or partido.get("away_name")
@@ -170,6 +300,7 @@ def normalizar_partido_en_vivo(partido, league_name=None, league_id=None):
 
     if isinstance(home_score, dict):
         home_score = home_score.get("current") or home_score.get("total")
+
     if isinstance(away_score, dict):
         away_score = away_score.get("current") or away_score.get("total")
 
@@ -180,7 +311,6 @@ def normalizar_partido_en_vivo(partido, league_name=None, league_id=None):
         league_id = liga.get("id") or league_id
     else:
         liga_nombre = league_name or str(liga)
-        league_id = league_id
 
     return {
         "id": partido.get("id") or partido.get("fixture_id"),
@@ -201,12 +331,16 @@ def normalizar_partido_en_vivo(partido, league_name=None, league_id=None):
 # --------------------------------------------------
 # LIGAS
 # --------------------------------------------------
+
 @app.get("/api/leagues")
 def obtener_ligas():
     result = consultar_sportapi("/leagues", cache_seconds=21600)
 
     if not result.get("success"):
-        raise HTTPException(status_code=502, detail="No se pudieron obtener las ligas.")
+        raise HTTPException(
+            status_code=502,
+            detail="No se pudieron obtener las ligas."
+        )
 
     ligas = []
 
@@ -237,10 +371,14 @@ def obtener_ligas():
 # --------------------------------------------------
 # CLASIFICACION
 # --------------------------------------------------
+
 @app.get("/api/leagues/{league_id}/standings")
 def obtener_clasificacion(league_id: int):
     if league_id <= 0:
-        raise HTTPException(status_code=400, detail="ID de liga no válido.")
+        raise HTTPException(
+            status_code=400,
+            detail="ID de liga no válido."
+        )
 
     result = consultar_sportapi(f"/standings/{league_id}")
 
@@ -256,15 +394,22 @@ def obtener_clasificacion(league_id: int):
 # --------------------------------------------------
 # EQUIPOS Y PROXIMOS PARTIDOS DE UNA LIGA
 # --------------------------------------------------
+
 @app.get("/api/leagues/{league_id}/teams")
 def obtener_equipos_liga(league_id: int):
     if league_id <= 0:
-        raise HTTPException(status_code=400, detail="ID de liga no válido.")
+        raise HTTPException(
+            status_code=400,
+            detail="ID de liga no válido."
+        )
 
     result = consultar_sportapi(f"/leagues/{league_id}")
 
     if not result.get("success"):
-        raise HTTPException(status_code=404, detail="No se encontró la liga.")
+        raise HTTPException(
+            status_code=404,
+            detail="No se encontró la liga."
+        )
 
     equipos = []
 
@@ -325,6 +470,7 @@ def obtener_equipos_liga(league_id: int):
 # --------------------------------------------------
 # ESCUDOS AUTOMATICOS DE LOS EQUIPOS
 # --------------------------------------------------
+
 @app.get("/api/team/{team_id}/logo")
 def obtener_escudo_equipo(team_id: int):
     if team_id <= 0:
@@ -338,6 +484,7 @@ def obtener_escudo_equipo(team_id: int):
 
     if cached is not None:
         image_bytes, content_type = cached
+
     else:
         key = os.getenv("SPORTAPI_KEY")
 
@@ -355,6 +502,7 @@ def obtener_escudo_equipo(team_id: int):
         try:
             with urlopen(req, timeout=20) as response:
                 image_bytes = response.read()
+
                 content_type = response.headers.get(
                     "Content-Type", "image/png"
                 ).split(";")[0]
@@ -367,7 +515,8 @@ def obtener_escudo_equipo(team_id: int):
 
                 cache_set(
                     cache_key,
-                    (image_bytes, content_type)
+                    (image_bytes, content_type),
+                    86400
                 )
 
         except HTTPError as error:
@@ -398,6 +547,7 @@ def obtener_escudo_equipo(team_id: int):
 # --------------------------------------------------
 # PARTIDOS EN VIVO AUTOMATICOS
 # --------------------------------------------------
+
 @app.get("/api/live")
 @app.get("/api/fixtures/live")
 def obtener_partidos_en_vivo():
@@ -426,8 +576,10 @@ def obtener_partidos_en_vivo():
             or origen.get("results")
             or []
         )
+
     elif isinstance(origen, list):
         partidos = origen
+
     else:
         partidos = (
             result.get("fixtures")
@@ -440,6 +592,7 @@ def obtener_partidos_en_vivo():
 
     for partido in partidos:
         normalizado = normalizar_partido_en_vivo(partido)
+
         if normalizado:
             en_vivo.append(normalizado)
 
@@ -462,13 +615,17 @@ def obtener_partidos_en_vivo():
 # --------------------------------------------------
 # ULTIMOS 12 PARTIDOS POR EQUIPO
 # --------------------------------------------------
+
 def obtener_ultimos_partidos(slug: str):
     slug = equipo_slug_valido(slug)
 
     resultado = consultar_sportapi(f"/teams/slug/{slug}")
 
     if not resultado.get("success"):
-        raise HTTPException(status_code=404, detail="Equipo no encontrado.")
+        raise HTTPException(
+            status_code=404,
+            detail="Equipo no encontrado."
+        )
 
     equipo = resultado.get("team", {})
     team_id = equipo.get("id")
@@ -518,10 +675,13 @@ def obtener_ultimos_partidos(slug: str):
                 str(home_id) == str(team_id)
                 or str(away_id) == str(team_id)
             )
+
         elif home_slug or away_slug:
             pertenece = home_slug == slug or away_slug == slug
+
         elif home_name or away_name:
             pertenece = home_name == nombre or away_name == nombre
+
         else:
             pertenece = fuente_id
 
@@ -560,8 +720,9 @@ def obtener_ultimos_partidos(slug: str):
 
 
 # --------------------------------------------------
-# INICIO Y SALUD
+# INICIO, SALUD Y PRUEBAS DE CONEXION
 # --------------------------------------------------
+
 @app.get("/")
 def home():
     return FileResponse(BASE / "static" / "index.html")
@@ -576,6 +737,21 @@ def health():
     }
 
 
+@app.get("/api/cache/test")
+def test_cache():
+    result = redis_command(["PING"])
+
+    return {
+        "configured": bool(REDIS_URL and REDIS_TOKEN),
+        "connected": result == "PONG",
+        "message": (
+            "Upstash Redis conectado."
+            if result == "PONG"
+            else "No se pudo conectar con Upstash Redis."
+        )
+    }
+
+
 @app.get("/api/sportapi/test")
 def test_sportapi():
     result = consultar_sportapi("/leagues")
@@ -587,6 +763,7 @@ def test_sportapi():
         )
 
     countries = result.get("data", [])
+
     total = sum(
         len(c.get("leagues", []))
         for c in countries
@@ -617,9 +794,13 @@ def team_last12(slug: str):
 # --------------------------------------------------
 # ESTADISTICAS Y EVENTOS DE UN PARTIDO
 # --------------------------------------------------
+
 @app.get("/api/fixture/{fixture_id}/stats")
 def fixture_stats(fixture_id: int):
-    result = consultar_sportapi(f"/fixtures/{fixture_id}/stats")
+    result = consultar_sportapi(
+        f"/fixtures/{fixture_id}/stats",
+        cache_seconds=86400
+    )
 
     if not result.get("success"):
         raise HTTPException(
@@ -638,7 +819,10 @@ def fixture_events(fixture_id: int):
             detail="ID de partido no válido."
         )
 
-    result = consultar_sportapi(f"/fixtures/{fixture_id}/events")
+    result = consultar_sportapi(
+        f"/fixtures/{fixture_id}/events",
+        cache_seconds=86400
+    )
 
     if not result.get("success"):
         raise HTTPException(
@@ -652,6 +836,7 @@ def fixture_events(fixture_id: int):
 # --------------------------------------------------
 # PROMEDIOS DE LOS ULTIMOS 12 PARTIDOS
 # --------------------------------------------------
+
 @app.get("/api/team/{slug}/averages12")
 def team_averages12(slug: str):
     slug = equipo_slug_valido(slug)
@@ -800,6 +985,7 @@ def team_averages12(slug: str):
 # --------------------------------------------------
 # RANKING DE REMATES DE JUGADORES
 # --------------------------------------------------
+
 @app.get("/api/team/{slug}/shooters")
 def analizar_remates_jugadores(slug: str, limit: int = 10):
     slug = equipo_slug_valido(slug)
@@ -967,6 +1153,7 @@ def analizar_remates_jugadores(slug: str, limit: int = 10):
 # --------------------------------------------------
 # ANALIZADOR DEPORTIVO
 # --------------------------------------------------
+
 @app.post("/api/analyze")
 def analyze(data: MatchInput):
     if data.home_team.strip().lower() == data.away_team.strip().lower():
@@ -1143,6 +1330,10 @@ def analyze(data: MatchInput):
     }
 
 
+# --------------------------------------------------
+# PRUEBA DE HIGHLIGHTLY
+# --------------------------------------------------
+
 @app.get("/api/highlightly/test")
 def probar_highlightly():
     import os
@@ -1151,12 +1342,18 @@ def probar_highlightly():
     key = os.getenv("HIGHLIGHTLY_API_KEY")
 
     if not key:
-        return {"ok": False, "mensaje": "Falta la clave HIGHLIGHTLY_API_KEY"}
+        return {
+            "ok": False,
+            "mensaje": "Falta la clave HIGHLIGHTLY_API_KEY"
+        }
 
     try:
         response = requests.get(
             "https://soccer.highlightly.net/leagues",
-            params={"season": 2026, "leagueName": "Premier League"},
+            params={
+                "season": 2026,
+                "leagueName": "Premier League"
+            },
             headers={"x-rapidapi-key": key},
             timeout=15
         )
@@ -1177,4 +1374,7 @@ def probar_highlightly():
         }
 
     except Exception as e:
-        return {"ok": False, "mensaje": str(e)}
+        return {
+            "ok": False,
+            "mensaje": str(e)
+        }
