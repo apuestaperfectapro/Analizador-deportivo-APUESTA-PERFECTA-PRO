@@ -204,7 +204,7 @@ def normalizar_partido_en_vivo(partido, league_name=None, league_id=None):
 # --------------------------------------------------
 @app.get("/api/leagues")
 def obtener_ligas():
-    result = consultar_sportapi("/leagues")
+    result = consultar_sportapi("/leagues", cache_seconds=21600)
 
     if not result.get("success"):
         raise HTTPException(status_code=502, detail="No se pudieron obtener las ligas.")
@@ -1140,6 +1140,7 @@ def analyze(data: MatchInput):
             "puerta utilizan los valores recibidos."
         )
     }
+
 
 @app.get("/api/highlightly/test")
 def probar_highlightly():
