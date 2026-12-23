@@ -244,21 +244,73 @@ async function fetchConTiempo(url,opciones={},tiempo=25000){
  }finally{clearTimeout(temporizador);}
 }
 
+// La lista de competiciones se descarga una sola vez y se reutiliza en todos los selectores.
+let ligasPrincipalesCache=null;
+let solicitudLigasCompartida=null;
+
+function normalizarLiga(valor){
+ return String(valor||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+}
+
+function esCompeticionPrincipal(liga){
+ const pais=normalizarLiga(liga.country);
+ const nombre=normalizarLiga(liga.name);
+ const texto=nombre+" "+pais;
+ // Copas internacionales solicitadas.
+ if(/champions league|uefa champions|europa league|uefa europa|copa libertadores|libertadores|copa sudamericana|sudamericana/.test(nombre))return true;
+ // Primeras divisiones: se valida país y nombre para no incluir segundas divisiones.
+ const reglas=[
+  {p:/england|inglaterra|united kingdom/,l:/premier league/},
+  {p:/spain|espana/,l:/laliga|la liga/},
+  {p:/italy|italia/,l:/serie a/},
+  {p:/germany|alemania/,l:/bundesliga/},
+  {p:/france|francia/,l:/ligue 1/},
+  {p:/portugal/,l:/primeira liga|liga portugal/},
+  {p:/netherlands|paises bajos|holanda/,l:/eredivisie/},
+  {p:/colombia/,l:/liga betplay|primera a|categoria primera a/},
+  {p:/brazil|brasil/,l:/serie a|brasileirao/},
+  {p:/argentina/,l:/liga profesional|primera division/},
+  {p:/mexico/,l:/liga mx/},
+  {p:/united states|usa|estados unidos/,l:/major league soccer|(^| )mls( |$)/}
+ ];
+ return reglas.some(r=>r.p.test(pais)&&r.l.test(nombre));
+}
+
+async function obtenerLigasPrincipales(){
+ if(ligasPrincipalesCache)return ligasPrincipalesCache;
+ if(!solicitudLigasCompartida){
+  solicitudLigasCompartida=(async()=>{
+   const r=await fetchConTiempo(API+"/api/leagues",{},25000);
+   const d=await r.json();
+   if(!r.ok||!Array.isArray(d.leagues))throw new Error(d.detail||"No se pudieron cargar las competiciones.");
+   const filtradas=d.leagues.filter(l=>l&&l.id&&l.name&&esCompeticionPrincipal(l));
+   if(!filtradas.length)throw new Error("SportAPI respondió, pero no reconocimos los nombres de las ligas principales. No se mostrarán ligas incorrectas.");
+   ligasPrincipalesCache=filtradas;
+   return filtradas;
+  })().catch(e=>{solicitudLigasCompartida=null;throw e;});
+ }
+ return solicitudLigasCompartida;
+}
+
+function llenarSelectorLigas(selector,ligas){
+ if(!selector)return;
+ selector.innerHTML='<option value="">Selecciona país y liga</option>';
+ ligas.forEach(l=>{
+  const o=document.createElement("option");
+  o.value=l.id;
+  o.textContent=(l.country||"Internacional")+" — "+l.name;
+  selector.appendChild(o);
+ });
+ selector.disabled=false;
+}
+
 async function cargarLigasJugadores(){
  const liga=document.getElementById("ligaJugadores");
  if(!liga)return;
  liga.disabled=true;
  try{
-  const r=await fetchConTiempo(API+"/api/leagues",{},25000);
-  const d=await r.json();
-  if(!r.ok||!Array.isArray(d.leagues))throw new Error(d.detail||"No se pudieron cargar las competiciones.");
-  liga.innerHTML='<option value="">Selecciona país y liga</option>';
-  d.leagues.forEach(l=>{
-   if(!l.id||!l.name)return;
-   const o=document.createElement("option");
-   o.value=l.id;o.textContent=(l.country||"Otros")+" — "+l.name;liga.appendChild(o);
-  });
-  liga.disabled=false;
+  const ligas=await obtenerLigasPrincipales();
+  llenarSelectorLigas(liga,ligas);
  }catch(e){
   liga.innerHTML='<option value="">Error cargando ligas</option>';
   const info=document.getElementById("jugadoresInfo");
@@ -332,21 +384,15 @@ async function cargarLigas(){
  const selectores=[document.getElementById("liga"),document.getElementById("ligaProximos")];
  const estado=document.getElementById("estadoLigas");
  try{
-  const r=await fetch(API+"/api/leagues"),d=await r.json();
-  if(!r.ok||!Array.isArray(d.leagues))throw new Error("No se pudo obtener la lista de ligas.");
-  selectores.forEach(s=>{
-   s.innerHTML='<option value="">Selecciona país y liga</option>';
-   d.leagues.forEach(l=>{
-    if(!l.id||!l.name)return;
-    const o=document.createElement("option");o.value=l.id;o.textContent=(l.country||"Otros")+" — "+l.name;s.appendChild(o);
-   });
-  });
-  estado.textContent="Ligas disponibles: "+d.leagues.length;
-  document.getElementById("resumenLigas").textContent=d.leagues.length+" competiciones cargadas desde SportAPI.";
-  document.getElementById("estadoProximos").textContent=d.leagues.length+" competiciones disponibles.";
+  const ligas=await obtenerLigasPrincipales();
+  selectores.forEach(s=>llenarSelectorLigas(s,ligas));
+  estado.textContent="Competiciones principales: "+ligas.length;
+  document.getElementById("resumenLigas").textContent=ligas.length+" competiciones principales disponibles.";
+  document.getElementById("estadoProximos").textContent=ligas.length+" competiciones principales disponibles.";
  }catch(e){
-  selectores.forEach(s=>s.innerHTML='<option value="">Error cargando ligas</option>');
-  estado.textContent=e.message;document.getElementById("estadoProximos").textContent=e.message;
+  selectores.forEach(s=>{if(s)s.innerHTML='<option value="">Error cargando ligas</option>';});
+  estado.textContent=e.message;
+  document.getElementById("estadoProximos").textContent=e.message;
  }
 }
 
