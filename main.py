@@ -1140,3 +1140,39 @@ def analyze(data: MatchInput):
             "puerta utilizan los valores recibidos."
         )
     }
+
+@app.get("/api/highlightly/test")
+def probar_highlightly():
+    import os
+    import requests
+
+    key = os.getenv("HIGHLIGHTLY_API_KEY")
+
+    if not key:
+        return {"ok": False, "mensaje": "Falta la clave HIGHLIGHTLY_API_KEY"}
+
+    try:
+        response = requests.get(
+            "https://soccer.highlightly.net/leagues",
+            params={"season": 2026, "leagueName": "Premier League"},
+            headers={"x-rapidapi-key": key},
+            timeout=15
+        )
+
+        try:
+            data = response.json()
+        except ValueError:
+            data = {}
+
+        return {
+            "ok": response.status_code == 200,
+            "codigo": response.status_code,
+            "consultas_restantes": response.headers.get(
+                "x-ratelimit-requests-remaining"
+            ),
+            "respuesta": data.get("data", [])[:1]
+            if isinstance(data, dict) else str(data)[:300]
+        }
+
+    except Exception as e:
+        return {"ok": False, "mensaje": str(e)}
