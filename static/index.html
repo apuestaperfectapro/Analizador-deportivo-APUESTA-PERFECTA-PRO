@@ -44,7 +44,7 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
 <body>
 <div class="container">
 <header><div class="logo"><img src="/static/apuesta-perfecta-logo(1).webp" alt="Escudo Apuesta Perfecta"></div><h1>APUESTA PERFECTA PRO</h1>
-<div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO · VERSIÓN 0.6.0</div><div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div></header>
+<div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO · VERSIÓN 0.6.1</div><div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div></header>
 
 
 
@@ -112,13 +112,13 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
   <button type="button" onclick="cargarUsuariosAdmin()">🔄 ACTUALIZAR LISTA</button>
   <div style="overflow-x:auto;margin-top:12px">
     <table style="width:100%;border-collapse:collapse;font-size:13px">
-      <thead><tr><th style="text-align:left;padding:8px">Correo</th><th style="padding:8px">Plan</th><th style="padding:8px">Análisis hoy</th><th style="padding:8px">Acción</th></tr></thead>
-      <tbody id="adminUsersBody"><tr><td colspan="4" style="padding:10px">Inicia sesión como administrador para consultar.</td></tr></tbody>
+      <thead><tr><th style="text-align:left;padding:8px">Correo</th><th style="padding:8px">Plan</th><th style="padding:8px">Vencimiento PREMIUM</th><th style="padding:8px">Análisis hoy</th><th style="padding:8px">Acción</th></tr></thead>
+      <tbody id="adminUsersBody"><tr><td colspan="5" style="padding:10px">Inicia sesión como administrador para consultar.</td></tr></tbody>
     </table>
   </div>
   <p class="note" id="adminPanelMessage" role="status"></p>
 </div>
-<div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.6.0<br>Backend esperado: versión 0.6.0<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
+<div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.6.1<br>Backend esperado: versión 0.6.1<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
 
 <footer>APUESTA PERFECTA PRO · ANÁLISIS ESTADÍSTICO DEPORTIVO<br>Las probabilidades son estimaciones matemáticas, no garantías.</footer></div>
 <nav class="bottom-nav" aria-label="Navegación principal"><button class="nav-btn active" data-page="inicio" onclick="irPagina('inicio')"><span class="ico">🏠</span>Inicio</button><button class="nav-btn" data-page="analizador" onclick="irPagina('analizador')"><span class="ico">📊</span>Analizador</button><button class="nav-btn" data-page="jugadores" onclick="irPagina('jugadores')"><span class="ico">🎯</span>Jugadores</button><button class="nav-btn" data-page="combinadas" onclick="irPagina('combinadas')"><span class="ico">🧩</span>Combinadas</button><button class="nav-btn" data-page="envivo" onclick="irPagina('envivo')"><span class="ico">🔴</span>En vivo</button><button class="nav-btn" data-page="proximos" onclick="irPagina('proximos')"><span class="ico">📅</span>Próximos</button><button class="nav-btn" data-page="ajustes" onclick="irPagina('ajustes')"><span class="ico">⚙️</span>Ajustes</button></nav>
@@ -157,7 +157,7 @@ async function cargarUsuariosAdmin(){
  try{const r=await fetchConTiempo(API+'/api/admin/users',{credentials:'same-origin'},20000);const d=await leerJSON(r,'No se pudo consultar la lista.');if(!r.ok)throw new Error(d.detail||'No autorizado.');
  resumen.textContent='Usuarios registrados: '+d.total+(d.truncated?' (mostrando hasta 1.000)':'')+' · Fecha: '+d.date;
  if(!d.users||!d.users.length){cuerpo.innerHTML='<tr><td colspan="4" style="padding:10px">Todavía no hay usuarios registrados.</td></tr>';return;}
- cuerpo.innerHTML=d.users.map(u=>{const email=escapar(u.email),plan=String(u.plan||'free').toLowerCase();return '<tr style="border-top:1px solid var(--border,#ddd)"><td style="padding:8px;word-break:break-word">'+email+'</td><td style="padding:8px;text-align:center">'+(plan==='premium'?'PREMIUM':'FREE')+'</td><td style="padding:8px;text-align:center">'+Number(u.analyses_used||0)+'/'+Number(u.daily_limit||2)+'</td><td style="padding:8px;text-align:center"><button type="button" style="padding:7px 9px;font-size:11px" onclick="cambiarPlanUsuario(\''+encodeURIComponent(u.email)+'\',\''+(plan==='premium'?'free':'premium')+'\')">'+(plan==='premium'?'PASAR A FREE':'ACTIVAR PREMIUM')+'</button></td></tr>';}).join('');
+ cuerpo.innerHTML=d.users.map(u=>{const email=escapar(u.email),plan=String(u.plan||'free').toLowerCase(),vence=u.premium_expires_at?new Date(u.premium_expires_at):null,fechaVence=plan==='premium'&&vence&&!Number.isNaN(vence.getTime())?vence.toLocaleString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}):(plan==='premium'?'Fecha no disponible':'—');return '<tr style="border-top:1px solid var(--border,#ddd)"><td style="padding:8px;word-break:break-word">'+email+'</td><td style="padding:8px;text-align:center">'+(plan==='premium'?'PREMIUM':'FREE')+'</td><td style="padding:8px;text-align:center;min-width:145px">'+escapar(fechaVence)+'</td><td style="padding:8px;text-align:center">'+Number(u.analyses_used||0)+'/'+Number(u.daily_limit||2)+'</td><td style="padding:8px;text-align:center"><button type="button" style="padding:7px 9px;font-size:11px" onclick="cambiarPlanUsuario(\''+encodeURIComponent(u.email)+'\',\''+(plan==='premium'?'free':'premium')+'\')">'+(plan==='premium'?'PASAR A FREE':'ACTIVAR PREMIUM')+'</button></td></tr>';}).join('');
  }catch(e){resumen.textContent='No se pudo cargar la lista.';mensaje.textContent=e.message||'Error de conexión.';}
 }
 async function cambiarPlanUsuario(emailCodificado,plan){
