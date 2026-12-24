@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.5.1"
+APP_VERSION = "0.5.2"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -94,6 +94,8 @@ def redis_required(command):
     result = redis_command(command)
     if REDIS_LAST_ERROR is not None:
         diagnostic = REDIS_LAST_ERROR
+        # El detalle queda en los logs de Render para identificar el comando fallido.
+        print(f"UPSTASH_COMMAND_ERROR: {diagnostic}")
         raise HTTPException(
             status_code=503,
             detail="El servicio de cuentas no está disponible. Revisa la conexión con Upstash."
@@ -302,6 +304,9 @@ def consume_analysis(user):
 
 @app.post("/api/auth/register")
 def register(data: RegisterInput, response: Response):
+    # Validar la firma de sesión antes de guardar al usuario en Redis.
+    # Así evitamos crear una cuenta si falta AUTH_SECRET o es demasiado corto.
+    session_secret = auth_secret()
     email = normalize_email(data.email)
     password_data = hash_password(data.password)
     user = {
@@ -695,12 +700,54 @@ def health():
 
 @app.get("/api/cache/test")
 def test_cache():
-    result = redis_command(["PING"])
-    connected = result == "PONG" and REDIS_LAST_ERROR is None
+    # Comprueba las mismas operaciones básicas que necesita el registro,
+    # usando una clave temporal que se elimina al terminar.
+    if not REDIS_URL or not REDIS_TOKEN:
+        return {
+            "configured": False, "connected": False,
+            "message": "Faltan las variables de conexión de Upstash.",
+            "diagnostic": REDIS_LAST_ERROR
+        }
+
+    ping = redis_command(["PING"])
+    if ping != "PONG" or REDIS_LAST_ERROR is not None:
+        return {
+            "configured": True, "connected": False,
+            "message": "Upstash no respondió al PING.",
+            "diagnostic": REDIS_LAST_ERROR
+        }
+
+    test_key = REDIS_PREFIX + "diagnostic:" + secrets.token_hex(8)
+    test_value = "apuesta-perfecta-ok"
+    saved = redis_command(["SET", test_key, test_value, "EX", 60])
+    if saved != "OK" or REDIS_LAST_ERROR is not None:
+        return {
+            "configured": True, "connected": True, "read_write": False,
+            "message": "Upstash responde, pero no permite guardar datos.",
+            "diagnostic": REDIS_LAST_ERROR
+        }
+
+    read = redis_command(["GET", test_key])
+    if read != test_value or REDIS_LAST_ERROR is not None:
+        redis_command(["DEL", test_key])
+        return {
+            "configured": True, "connected": True, "read_write": False,
+            "message": "Upstash guarda datos, pero falla al leerlos.",
+            "diagnostic": REDIS_LAST_ERROR
+        }
+
+    deleted = redis_command(["DEL", test_key])
+    if REDIS_LAST_ERROR is not None:
+        return {
+            "configured": True, "connected": True, "read_write": True,
+            "message": "Upstash permite guardar y leer; falló la limpieza de la clave temporal.",
+            "diagnostic": REDIS_LAST_ERROR
+        }
+
     return {
-        "configured": bool(REDIS_URL and REDIS_TOKEN), "connected": connected,
-        "message": "Upstash Redis conectado." if connected else "No se pudo conectar con Upstash Redis.",
-        "diagnostic": None if connected else REDIS_LAST_ERROR
+        "configured": True, "connected": True, "read_write": True,
+        "message": "Upstash conectado: lectura y escritura funcionando.",
+        "diagnostic": None
     }
 
 
