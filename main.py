@@ -14,7 +14,8 @@ import os
 import json
 import time
 import base64
-
+import psycopg
+from psycopg.rows import dict_row
 BASE = Path(__file__).resolve().parent
 APP_VERSION = "0.4.7"
 
