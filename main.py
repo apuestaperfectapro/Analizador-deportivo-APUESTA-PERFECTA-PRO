@@ -20,12 +20,13 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.5.4"
+APP_VERSION = "0.6.1"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
 FREE_DAILY_LIMIT = 2
 PREMIUM_DAILY_LIMIT = 15
+PREMIUM_DURATION_DAYS = 30
 ADMIN_EMAIL = "alejandrocaar10@hotmail.com"
 REDIS_PREFIX = "apuesta-perfecta:v1:"
 
@@ -238,6 +239,52 @@ def read_session(token):
         return None
 
 
+def actualizar_vencimiento_premium(user, email):
+    """
+    Aplica y persiste el vencimiento de PREMIUM.
+    Los planes nuevos duran 30 días. Las cuentas PREMIUM antiguas que no
+    tengan fecha reciben una única fecha de transición de 30 días desde
+    su primera validación tras esta actualización.
+    """
+    if normalize_email(email) == ADMIN_EMAIL:
+        return user
+
+    if str(user.get("plan", "free")).lower() != "premium":
+        user.pop("premium_expires_at", None)
+        return user
+
+    ahora = datetime.now(TIMEZONE)
+    vencimiento_raw = user.get("premium_expires_at")
+
+    if not vencimiento_raw:
+        vencimiento = ahora + timedelta(days=PREMIUM_DURATION_DAYS)
+        user["premium_expires_at"] = vencimiento.isoformat()
+        user["updated_at"] = ahora.isoformat()
+        redis_required(["SET", user_key(email), json.dumps(user)])
+        return user
+
+    try:
+        vencimiento = datetime.fromisoformat(str(vencimiento_raw))
+        if vencimiento.tzinfo is None:
+            vencimiento = vencimiento.replace(tzinfo=TIMEZONE)
+        else:
+            vencimiento = vencimiento.astimezone(TIMEZONE)
+    except (TypeError, ValueError):
+        # Una fecha inválida nunca debe conceder PREMIUM indefinidamente.
+        vencimiento = ahora
+
+    if ahora >= vencimiento:
+        user["plan"] = "free"
+        user.pop("premium_expires_at", None)
+        user["updated_at"] = ahora.isoformat()
+        redis_required(["SET", user_key(email), json.dumps(user)])
+        return user
+
+    # Normaliza la fecha para que las respuestas usen siempre la zona Bogotá.
+    user["premium_expires_at"] = vencimiento.isoformat()
+    return user
+
+
 def get_current_user(request: Request):
     token = request.cookies.get(COOKIE_NAME)
     if not token:
@@ -255,12 +302,40 @@ def get_current_user(request: Request):
     except Exception:
         raise HTTPException(status_code=503, detail="No se pudo leer la cuenta.")
     user["email"] = email
+    user = actualizar_vencimiento_premium(user, email)
     return user
 
 
 def is_admin_user(user):
     """Reconoce la cuenta administradora por su correo verificado en sesión."""
     return normalize_email(user.get("email", "")) == ADMIN_EMAIL
+
+
+def has_premium_access(user):
+    """El administrador conserva acceso total; PREMIUM requiere no estar vencido."""
+    if is_admin_user(user):
+        return True
+    if str(user.get("plan", "free")).lower() != "premium":
+        return False
+    vencimiento_raw = user.get("premium_expires_at")
+    if not vencimiento_raw:
+        return False
+    try:
+        vencimiento = datetime.fromisoformat(str(vencimiento_raw))
+        if vencimiento.tzinfo is None:
+            vencimiento = vencimiento.replace(tzinfo=TIMEZONE)
+        return datetime.now(TIMEZONE) < vencimiento.astimezone(TIMEZONE)
+    except (TypeError, ValueError):
+        return False
+
+
+def require_premium_user(user=Depends(get_current_user)):
+    if not has_premium_access(user):
+        raise HTTPException(
+            status_code=403,
+            detail="Esta función es exclusiva del plan PREMIUM. Actualiza tu plan para desbloquearla."
+        )
+    return user
 
 
 def public_user(user):
@@ -291,6 +366,7 @@ def public_user(user):
         "analyses_used": used,
         "analyses_remaining": max(0, limit - used),
         "is_admin": False,
+        "premium_expires_at": user.get("premium_expires_at") if plan == "premium" else None,
         "date": day,
         "timezone": "America/Bogota"
     }
@@ -408,10 +484,22 @@ def admin_list_users(admin=Depends(get_current_user)):
             try:
                 user = json.loads(raw)
                 encoded_email = str(key).split(":user:", 1)[1]
-                email_from_key = base64.urlsafe_b64decode(encoded_email + "=" * (-len(encoded_email) % 4)).decode("utf-8")
+                email_from_key = base64.urlsafe_b64decode(
+                    encoded_email + "=" * (-len(encoded_email) % 4)
+                ).decode("utf-8")
                 email = normalize_email(user.get("email") or email_from_key)
-                used_value = redis_required(["GET", REDIS_PREFIX + "usage:" + email + ":" + today])
-                used = int(used_value or 0)
+                if email == ADMIN_EMAIL:
+                    continue
+                # La lista también aplica el vencimiento, incluso si el usuario
+                # no ha iniciado sesión desde que terminó su suscripción.
+                user = actualizar_vencimiento_premium(user, email)
+                used_value = redis_required([
+                    "GET", REDIS_PREFIX + "usage:" + email + ":" + today
+                ])
+                try:
+                    used = int(used_value or 0)
+                except (TypeError, ValueError):
+                    used = 0
                 plan = "premium" if str(user.get("plan", "free")).lower() == "premium" else "free"
                 users.append({
                     "email": email,
@@ -421,63 +509,52 @@ def admin_list_users(admin=Depends(get_current_user)):
                     "daily_limit": PREMIUM_DAILY_LIMIT if plan == "premium" else FREE_DAILY_LIMIT,
                     "premium_expires_at": user.get("premium_expires_at")
                 })
+            except HTTPException:
+                raise
             except Exception as error:
                 print(f"ADMIN_USER_READ_ERROR: {type(error).__name__}")
         if cursor == "0" or scanned > 1000:
             break
     users.sort(key=lambda item: item.get("created_at") or "", reverse=True)
-    return {"success": True, "date": today, "total": len(users), "truncated": scanned > 1000, "users": users}
+    return {
+        "success": True, "date": today, "total": len(users),
+        "truncated": scanned > 1000, "users": users
+    }
 
 
 @app.post("/api/admin/users/plan")
 def admin_update_user_plan(data: AdminPlanInput, admin=Depends(get_current_user)):
-    """Cambia el plan y confirma en Redis que quedó guardado antes de responder."""
+    """Cambia FREE/PREMIUM desde el panel privado del administrador."""
     if not is_admin_user(admin):
         raise HTTPException(status_code=403, detail="Acceso exclusivo del administrador.")
-
     email = normalize_email(data.email)
-    requested_plan = str(data.plan).strip().lower()
-    if requested_plan not in ("free", "premium"):
-        raise HTTPException(status_code=400, detail="El plan solicitado no es válido.")
-
-    key = user_key(email)
-    raw = redis_required(["GET", key])
+    if email == ADMIN_EMAIL:
+        raise HTTPException(status_code=400, detail="La cuenta administradora conserva su acceso ilimitado.")
+    raw = redis_required(["GET", user_key(email)])
     if not raw:
         raise HTTPException(status_code=404, detail="No existe una cuenta con ese correo.")
-    try:
-        user = json.loads(raw)
-    except (TypeError, ValueError):
-        raise HTTPException(status_code=503, detail="No se pudo interpretar la cuenta guardada.")
-    if not isinstance(user, dict):
-        raise HTTPException(status_code=503, detail="Los datos de la cuenta no tienen un formato válido.")
-
-    user["email"] = email
-    user["plan"] = requested_plan
-    user["updated_at"] = datetime.now(TIMEZONE).isoformat()
-    if requested_plan == "free":
+    user = json.loads(raw)
+    ahora = datetime.now(TIMEZONE)
+    user["plan"] = data.plan
+    user["updated_at"] = ahora.isoformat()
+    if data.plan == "premium":
+        user["premium_expires_at"] = (ahora + timedelta(days=PREMIUM_DURATION_DAYS)).isoformat()
+    else:
         user.pop("premium_expires_at", None)
-
-    write_result = redis_required(["SET", key, json.dumps(user, ensure_ascii=False)])
-    if write_result != "OK":
-        raise HTTPException(status_code=503, detail="Redis no confirmó el guardado del nuevo plan.")
-
-    # Verificación inmediata: no informar éxito hasta leer el mismo plan desde Redis.
-    saved_raw = redis_required(["GET", key])
-    if not saved_raw:
-        raise HTTPException(status_code=503, detail="El cambio se envió, pero la cuenta no apareció al verificar el guardado.")
-    try:
-        saved_user = json.loads(saved_raw)
-    except (TypeError, ValueError):
-        raise HTTPException(status_code=503, detail="El cambio se envió, pero no se pudo verificar la cuenta guardada.")
-
-    saved_plan = str(saved_user.get("plan", "free")).strip().lower() if isinstance(saved_user, dict) else ""
-    if saved_plan != requested_plan:
-        raise HTTPException(
-            status_code=503,
-            detail=f"Redis no confirmó el plan solicitado. Plan encontrado: {saved_plan or 'desconocido'}. No se mostrará como activado."
-        )
-
-    return {"success": True, "email": email, "plan": saved_plan, "verified": True}
+    redis_required(["SET", user_key(email), json.dumps(user)])
+    verificacion = redis_required(["GET", user_key(email)])
+    if not verificacion:
+        raise HTTPException(status_code=503, detail="No se pudo verificar el cambio de plan.")
+    guardado = json.loads(verificacion)
+    if guardado.get("plan") != data.plan:
+        raise HTTPException(status_code=503, detail="El plan no quedó guardado correctamente.")
+    return {
+        "success": True,
+        "email": email,
+        "plan": data.plan,
+        "premium_expires_at": guardado.get("premium_expires_at"),
+        "duration_days": PREMIUM_DURATION_DAYS if data.plan == "premium" else 0
+    }
 
 
 @app.post("/api/admin/set-plan")
@@ -490,11 +567,36 @@ def admin_set_plan(data: AdminPlanInput, request: Request):
     raw = redis_required(["GET", user_key(email)])
     if not raw:
         raise HTTPException(status_code=404, detail="No existe una cuenta con ese correo.")
+    if email == ADMIN_EMAIL:
+        raise HTTPException(status_code=400, detail="La cuenta administradora conserva su acceso ilimitado y no puede cambiarse de plan.")
+
     user = json.loads(raw)
+    ahora = datetime.now(TIMEZONE)
     user["plan"] = data.plan
-    user["updated_at"] = datetime.now(TIMEZONE).isoformat()
+    user["updated_at"] = ahora.isoformat()
+    if data.plan == "premium":
+        vencimiento = ahora + timedelta(days=PREMIUM_DURATION_DAYS)
+        user["premium_expires_at"] = vencimiento.isoformat()
+    else:
+        user.pop("premium_expires_at", None)
+
     redis_required(["SET", user_key(email), json.dumps(user)])
-    return {"success": True, "email": email, "plan": data.plan}
+    verificacion = redis_required(["GET", user_key(email)])
+    if not verificacion:
+        raise HTTPException(status_code=503, detail="No se pudo verificar el cambio de plan.")
+    guardado = json.loads(verificacion)
+    if guardado.get("plan") != data.plan:
+        raise HTTPException(status_code=503, detail="El plan no quedó guardado correctamente.")
+    if data.plan == "premium" and guardado.get("premium_expires_at") != user.get("premium_expires_at"):
+        raise HTTPException(status_code=503, detail="No se pudo verificar la fecha de vencimiento PREMIUM.")
+
+    return {
+        "success": True,
+        "email": email,
+        "plan": data.plan,
+        "premium_expires_at": guardado.get("premium_expires_at"),
+        "duration_days": PREMIUM_DURATION_DAYS if data.plan == "premium" else 0
+    }
 
 
 # --------------------------------------------------
@@ -888,7 +990,7 @@ def test_sportapi():
 # --------------------------------------------------
 
 @app.get("/api/fixture/{fixture_id}/stats")
-def fixture_stats(fixture_id: int):
+def fixture_stats(fixture_id: int, user=Depends(require_premium_user)):
     if fixture_id <= 0:
         raise HTTPException(status_code=400, detail="ID de partido no válido.")
     result = consultar_sportapi(f"/fixtures/{fixture_id}/stats", cache_seconds=86400)
@@ -898,7 +1000,7 @@ def fixture_stats(fixture_id: int):
 
 
 @app.get("/api/fixture/{fixture_id}/events")
-def fixture_events(fixture_id: int):
+def fixture_events(fixture_id: int, user=Depends(require_premium_user)):
     if fixture_id <= 0:
         raise HTTPException(status_code=400, detail="ID de partido no válido.")
     result = consultar_sportapi(f"/fixtures/{fixture_id}/events", cache_seconds=86400)
@@ -912,10 +1014,36 @@ def fixture_events(fixture_id: int):
 # --------------------------------------------------
 
 @app.get("/api/team/{slug}/averages12")
-def team_averages12(slug: str):
+def team_averages12(slug: str, user=Depends(get_current_user)):
     slug = equipo_slug_valido(slug)
     resultado = obtener_ultimos_partidos(slug)
     ultimos = resultado["matches"]
+    premium_access = has_premium_access(user)
+    if not premium_access:
+        # FREE recibe únicamente los promedios de goles; no consultamos estadísticas
+        # avanzadas de SportAPI para evitar consumo innecesario de consultas.
+        cantidad = len(ultimos)
+        goles_favor = goles_contra = 0.0
+        for partido in ultimos:
+            local = str(partido.get("home_slug", "")).lower() == slug
+            visitante = str(partido.get("away_slug", "")).lower() == slug
+            if local:
+                goles_favor += float(partido["home_score"])
+                goles_contra += float(partido["away_score"])
+            elif visitante:
+                goles_favor += float(partido["away_score"])
+                goles_contra += float(partido["home_score"])
+        return {
+            "team": resultado["team"], "matches_found": cantidad,
+            "requested_matches": 12, "premium_access": False,
+            "stats_matches_found": 0, "events_matches_found": 0,
+            "averages": {
+                "goals_for": round(goles_favor / cantidad, 2),
+                "goals_against": round(goles_contra / cantidad, 2)
+            },
+            "corners": None,
+            "message": "Análisis básico FREE calculado con los últimos partidos terminados disponibles."
+        }
     campos = ["shots", "shots_on_target", "shots_off_target", "fouls", "total_passes",
               "pass_accuracy", "tackles", "tackle_success", "saves", "yellow_cards"]
     totales = {campo: 0 for campo in campos}
@@ -985,6 +1113,7 @@ def team_averages12(slug: str):
         promedios[campo] = round(totales[campo] / cantidades[campo], 2) if cantidades[campo] > 0 else None
     return {
         "team": resultado["team"], "matches_found": cantidad, "requested_matches": 12,
+        "premium_access": premium_access,
         "stats_matches_found": partidos_con_estadisticas, "events_matches_found": partidos_con_eventos,
         "averages": promedios, "corners": None,
         "message": f"Promedios calculados con los últimos {cantidad} partidos terminados disponibles. Las estadísticas se promedian sobre los encuentros que tienen datos disponibles."
@@ -996,7 +1125,7 @@ def team_averages12(slug: str):
 # --------------------------------------------------
 
 @app.get("/api/team/{slug}/shooters")
-def analizar_remates_jugadores(slug: str, limit: int = 10):
+def analizar_remates_jugadores(slug: str, limit: int = 10, user=Depends(require_premium_user)):
     slug = equipo_slug_valido(slug)
     if limit < 1 or limit > 15:
         raise HTTPException(status_code=400, detail="El límite debe estar entre 1 y 15.")
@@ -1106,7 +1235,8 @@ def analyze(data: MatchInput, user=Depends(get_current_user)):
     home_fouls, away_fouls = data.home_fouls_avg, data.away_fouls_avg
     fouls_total = home_fouls + away_fouls if home_fouls is not None and away_fouls is not None else None
 
-    return {
+    premium_access = has_premium_access(user)
+    response_data = {
         "home_team": home_name, "away_team": away_name,
         "expected_goals": {"home": round(lh, 2), "away": round(la, 2)},
         "probabilities": {
@@ -1132,6 +1262,16 @@ def analyze(data: MatchInput, user=Depends(get_current_user)):
         },
         "note": "Goles estimados con Poisson. Las faltas se muestran cuando hay promedios disponibles de SportAPI. Corners, tarjetas y tiros a puerta utilizan los valores recibidos."
     }
+    if not premium_access:
+        # El servidor no entrega métricas premium ni EV a cuentas FREE,
+        # aunque intenten enviar manualmente valores avanzados al endpoint.
+        for campo_premium in ("corners", "cards", "shots_on_target", "fouls", "ev"):
+            response_data.pop(campo_premium, None)
+        response_data["premium_locked"] = True
+        response_data["premium_message"] = "Las estadísticas avanzadas, remates por jugador y análisis EV son exclusivos de PREMIUM."
+    else:
+        response_data["premium_locked"] = False
+    return response_data
 
 
 # --------------------------------------------------
