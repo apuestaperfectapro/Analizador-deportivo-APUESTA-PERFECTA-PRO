@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -828,30 +829,35 @@ def test_database():
             )
         }
 
-    except psycopg.OperationalError as error:
+    except psycopg.Error as error:
 
         detalle = str(error)
 
-        # Proteger las credenciales de la conexión
+        # Ocultar la cadena completa si aparece en el error
         detalle = detalle.replace(
             database_url,
             "[CONEXION OCULTA]"
         )
 
-        # Ocultar usuario y contraseña si aparecen en el error
+        # Ocultar usuario y contraseña en posibles URL
         detalle = re.sub(
             r"(?i)(postgres(?:ql)?://)[^@\s]+@",
             r"\1[DATOS OCULTOS]@",
             detalle
         )
 
-        detalle = detalle[:500]
+        # Ocultar posibles contraseñas presentadas como parámetros
+        detalle = re.sub(
+            r"(?i)(password\s*=\s*)[^\s&]+",
+            r"\1[OCULTA]",
+            detalle
+        )
 
         return {
             "configured": True,
             "connected": False,
-            "message": "Error de conexión con Neon PostgreSQL.",
-            "diagnostic": detalle
+            "message": "Error de PostgreSQL.",
+            "diagnostic": detalle[:500]
         }
 
     except Exception as error:
