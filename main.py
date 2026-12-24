@@ -1,4 +1,3 @@
-
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -796,6 +795,8 @@ def test_cache():
 
 @app.get("/api/database/test")
 def test_database():
+    import re
+
     database_url = os.getenv("DATABASE_URL", "").strip()
 
     if not database_url:
@@ -808,8 +809,9 @@ def test_database():
     try:
         with psycopg.connect(
             database_url,
-            connect_timeout=10
+            connect_timeout=15
         ) as connection:
+
             with connection.cursor() as cursor:
                 cursor.execute("SELECT 1")
                 result = cursor.fetchone()
@@ -820,17 +822,43 @@ def test_database():
             "configured": True,
             "connected": connected,
             "message": (
-                "Neon PostgreSQL conectado."
+                "Neon PostgreSQL conectado correctamente."
                 if connected
                 else "No se pudo comprobar la conexión."
             )
+        }
+
+    except psycopg.OperationalError as error:
+
+        detalle = str(error)
+
+        # Proteger las credenciales de la conexión
+        detalle = detalle.replace(
+            database_url,
+            "[CONEXION OCULTA]"
+        )
+
+        # Ocultar usuario y contraseña si aparecen en el error
+        detalle = re.sub(
+            r"(?i)(postgres(?:ql)?://)[^@\s]+@",
+            r"\1[DATOS OCULTOS]@",
+            detalle
+        )
+
+        detalle = detalle[:500]
+
+        return {
+            "configured": True,
+            "connected": False,
+            "message": "Error de conexión con Neon PostgreSQL.",
+            "diagnostic": detalle
         }
 
     except Exception as error:
         return {
             "configured": True,
             "connected": False,
-            "message": "No se pudo conectar con Neon PostgreSQL.",
+            "message": "Error inesperado al comprobar Neon.",
             "diagnostic": type(error).__name__
         }
 
