@@ -36,6 +36,9 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
 .escudos-partido{display:flex;align-items:center;justify-content:center;gap:18px;margin:14px 0;text-align:center}.escudo-equipo{display:flex;flex-direction:column;align-items:center;gap:7px;max-width:42%;font-size:12px}.escudo-equipo img{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 3px 5px #0008)}.escudos-vs{color:var(--green);font-weight:900;font-size:14px}.proximo-escudos{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0}.proximo-escudos img{width:38px;height:38px;object-fit:contain}.proximo-escudos strong{font-size:12px}
 .stat-pair{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:8px 0}.stat-pair>div{background:#14263b;padding:10px;border-radius:9px;font-size:12px}.stat-pair small{display:block;color:var(--muted);margin-bottom:5px}.stat-pair b{color:var(--green);font-size:16px}
 @media(max-width:560px){body{padding:8px 9px 88px}.team-grid{grid-template-columns:1fr}.card{padding:13px}h1{font-size:21px}.shooter-chart-row{grid-template-columns:82px 1fr 25px}.shooter-name{font-size:12px}.nav-btn{font-size:9px;min-width:62px}.live-score{font-size:12px}}
+
+.plan-option{border:1px solid var(--border);border-radius:13px;padding:14px;margin:12px 0;background:#0b1929}.plan-premium{border:1px solid #d6a83d88;background:linear-gradient(145deg,#2a2110,#111a29)}.plan-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.plan-heading h3{margin:0;font-size:17px}.plan-tag{font-size:10px;font-weight:900;letter-spacing:.6px;padding:5px 8px;border-radius:20px;background:#14532d;color:#bbf7d0}.premium-tag{background:#594016;color:#ffe29a}.plan-option ul{padding-left:20px;margin:10px 0;font-size:12px;line-height:1.9}.plan-premium button{margin-top:8px}
+
 </style>
 </head>
 <body>
@@ -84,7 +87,23 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
     <button type="button" onclick="cerrarSesion()">CERRAR SESIÓN</button>
   </div>
   <div id="authMessage" class="auth-message" role="status" aria-live="polite"></div>
-</section></div><div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.6.0<br>Backend esperado: versión 0.6.0<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
+</section></div>
+<div class="card" id="planesCard">
+  <h2 class="section-title">⭐ PLANES DE APUESTA PERFECTA PRO</h2>
+  <p class="note">Consulta las opciones disponibles y elige el nivel de análisis que deseas utilizar.</p>
+  <div class="plan-option plan-free">
+    <div class="plan-heading"><h3>FREE</h3><span class="plan-tag">GRATIS</span></div>
+    <ul><li>2 análisis diarios</li><li>Pronósticos básicos de ganador y goles</li><li>Probabilidades 1X2 y ambos marcan</li><li>Acceso visible a las funciones avanzadas, con candado</li></ul>
+  </div>
+  <div class="plan-option plan-premium">
+    <div class="plan-heading"><h3>PREMIUM</h3><span class="plan-tag premium-tag">ACCESO AVANZADO</span></div>
+    <ul><li>15 análisis diarios</li><li>Estadísticas de los últimos 12 partidos</li><li>Rematadores y tiros a puerta</li><li>Tarjetas, faltas y estadísticas avanzadas</li><li>Constructor de apuestas combinadas</li><li>Análisis de valor (EV)</li></ul>
+    <button type="button" onclick="solicitarPremium()">⭐ QUIERO SER PREMIUM</button>
+    <p class="note" id="premiumRequestMessage" role="status">Los pagos internacionales se habilitarán cuando termine la integración con TipsterPage.</p>
+  </div>
+  <p class="note">La suscripción y sus medios de pago estarán disponibles después de conectar de forma segura la plataforma de pagos.</p>
+</div>
+<div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.6.0<br>Backend esperado: versión 0.6.0<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
 
 <footer>APUESTA PERFECTA PRO · ANÁLISIS ESTADÍSTICO DEPORTIVO<br>Las probabilidades son estimaciones matemáticas, no garantías.</footer></div>
 <nav class="bottom-nav" aria-label="Navegación principal"><button class="nav-btn active" data-page="inicio" onclick="irPagina('inicio')"><span class="ico">🏠</span>Inicio</button><button class="nav-btn" data-page="analizador" onclick="irPagina('analizador')"><span class="ico">📊</span>Analizador</button><button class="nav-btn" data-page="jugadores" onclick="irPagina('jugadores')"><span class="ico">🎯</span>Jugadores</button><button class="nav-btn" data-page="combinadas" onclick="irPagina('combinadas')"><span class="ico">🧩</span>Combinadas</button><button class="nav-btn" data-page="envivo" onclick="irPagina('envivo')"><span class="ico">🔴</span>En vivo</button><button class="nav-btn" data-page="proximos" onclick="irPagina('proximos')"><span class="ico">📅</span>Próximos</button><button class="nav-btn" data-page="ajustes" onclick="irPagina('ajustes')"><span class="ico">⚙️</span>Ajustes</button></nav>
@@ -94,6 +113,8 @@ const API="";
 let partidosDisponibles=[],partidoSeleccionado=null,ultimoAnalisisHTML="",liveTimer=null,contadorSeleccion=2;
 let mapaEscudos={};
 let cuentaActual=null;
+
+function solicitarPremium(){const el=document.getElementById("premiumRequestMessage");if(!el)return;el.textContent="Estamos preparando el pago seguro con TipsterPage. Por ahora no realices pagos desde esta pantalla; anunciaremos la activación cuando la integración esté lista.";el.style.color="var(--muted)";}
 function tienePremium(){return !!(cuentaActual&&(cuentaActual.is_admin===true||String(cuentaActual.plan||"").toLowerCase()==="premium"));}
 function htmlCandadoPremium(titulo="CONTENIDO PREMIUM",detalle="Desbloquea las herramientas avanzadas con el plan PREMIUM."){return `<div class="premium-lock"><div class="lock-title">🔒 ${escapar(titulo)}</div>${escapar(detalle)}<br><b>FREE:</b> puedes seguir usando el análisis básico. <b>PREMIUM:</b> acceso a todas las herramientas avanzadas.</div>`;}
 function actualizarCandados(){const libre=!tienePremium();const lj=document.getElementById("jugadoresPremiumLock"),lc=document.getElementById("combinadasPremiumLock"),pj=document.getElementById("jugadoresPremiumContent"),pc=document.getElementById("combinadasPremiumContent");if(lj)lj.classList.toggle("premium-hidden",!libre);if(lc)lc.classList.toggle("premium-hidden",!libre);if(pj)pj.classList.toggle("premium-disabled",libre);if(pc)pc.classList.toggle("premium-disabled",libre);if(libre){document.querySelectorAll("#jugadoresPremiumContent select,#jugadoresPremiumContent button,#combinadasPremiumContent input,#combinadasPremiumContent button").forEach(e=>e.disabled=true);}else{document.querySelectorAll("#jugadoresPremiumContent select,#jugadoresPremiumContent button,#combinadasPremiumContent input,#combinadasPremiumContent button").forEach(e=>e.disabled=false);const s=document.getElementById("equipoJugadores");if(s)document.getElementById("btnJugadores").disabled=!s.value;}}
