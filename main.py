@@ -1,13 +1,13 @@
 from fastapi import FastAPI, HTTPException, Request, Response, Depends
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel, Field
 from math import exp, factorial
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request as URLRequest, urlopen
 from urllib.error import HTTPError, URLError
-from datetime import datetime
+from datetime import datetime, time as datetime_time, timedelta
 from zoneinfo import ZoneInfo
 
 import os
@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.5.1"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -45,6 +45,7 @@ REDIS_LAST_ERROR = None
 
 
 def redis_command(command):
+    """Ejecuta un comando Redis. None puede ser una respuesta válida de Redis."""
     global REDIS_LAST_ERROR
     if not REDIS_URL or not REDIS_TOKEN:
         REDIS_LAST_ERROR = "Faltan UPSTASH_REDIS_REST_URL o UPSTASH_REDIS_REST_TOKEN."
@@ -66,7 +67,7 @@ def redis_command(command):
             REDIS_LAST_ERROR = str(result["error"])[:300]
             return None
         REDIS_LAST_ERROR = None
-        return result.get("result")
+        return result.get("result") if isinstance(result, dict) else None
     except HTTPError as error:
         try:
             detail = error.read().decode("utf-8", errors="replace")
@@ -83,11 +84,19 @@ def redis_command(command):
 
 
 def redis_required(command):
+    """
+    Exige que Redis responda sin confundir un resultado null válido
+    (por ejemplo, GET de una clave inexistente o SET NX duplicado)
+    con un error de conexión.
+    """
+    global REDIS_LAST_ERROR
+    REDIS_LAST_ERROR = None
     result = redis_command(command)
-    if result is None:
+    if REDIS_LAST_ERROR is not None:
+        diagnostic = REDIS_LAST_ERROR
         raise HTTPException(
             status_code=503,
-            detail="El servicio de cuentas no está disponible. Intenta de nuevo más tarde."
+            detail="El servicio de cuentas no está disponible. Revisa la conexión con Upstash."
         )
     return result
 
@@ -250,9 +259,9 @@ def public_user(user):
     plan = user.get("plan", "free")
     limit = PREMIUM_DAILY_LIMIT if plan == "premium" else FREE_DAILY_LIMIT
     day = datetime.now(TIMEZONE).date().isoformat()
-    used = redis_command(["GET", REDIS_PREFIX + "usage:" + user["email"] + ":" + day])
+    used_value = redis_required(["GET", REDIS_PREFIX + "usage:" + user["email"] + ":" + day])
     try:
-        used = int(used or 0)
+        used = int(used_value or 0)
     except (TypeError, ValueError):
         used = 0
     return {
@@ -267,27 +276,28 @@ def public_user(user):
 
 
 def consume_analysis(user):
-    day = datetime.now(TIMEZONE).date().isoformat()
+    now = datetime.now(TIMEZONE)
+    day = now.date().isoformat()
     key = REDIS_PREFIX + "usage:" + user["email"] + ":" + day
     plan = user.get("plan", "free")
     limit = PREMIUM_DAILY_LIMIT if plan == "premium" else FREE_DAILY_LIMIT
 
-    # INCR es atómico en Redis. El primer uso fija la expiración hasta medianoche de Bogotá.
+    # INCR es atómico. El primer uso fija la expiración al siguiente día de Bogotá.
     used = redis_required(["INCR", key])
-    if int(used) == 1:
-        now = datetime.now(TIMEZONE)
-        tomorrow = (now.date()).fromordinal(now.date().toordinal() + 1)
-        midnight = datetime.combine(tomorrow, datetime.min.time(), tzinfo=TIMEZONE)
+    used = int(used)
+    if used == 1:
+        tomorrow = now.date() + timedelta(days=1)
+        midnight = datetime.combine(tomorrow, datetime_time.min, tzinfo=TIMEZONE)
         ttl = max(60, int((midnight - now).total_seconds()) + 60)
         redis_required(["EXPIRE", key, ttl])
 
-    if int(used) > limit:
+    if used > limit:
         redis_required(["DECR", key])
         raise HTTPException(
             status_code=429,
             detail=f"Has alcanzado tu límite de {limit} análisis diarios del plan {plan.upper()}."
         )
-    return int(used), limit
+    return used, limit
 
 
 @app.post("/api/auth/register")
@@ -686,7 +696,7 @@ def health():
 @app.get("/api/cache/test")
 def test_cache():
     result = redis_command(["PING"])
-    connected = result == "PONG"
+    connected = result == "PONG" and REDIS_LAST_ERROR is None
     return {
         "configured": bool(REDIS_URL and REDIS_TOKEN), "connected": connected,
         "message": "Upstash Redis conectado." if connected else "No se pudo conectar con Upstash Redis.",
@@ -895,9 +905,13 @@ def analizar_remates_jugadores(slug: str, limit: int = 10):
 
 @app.post("/api/analyze")
 def analyze(data: MatchInput, user=Depends(get_current_user)):
-    used, limit = consume_analysis(user)
-    if data.home_team.strip().lower() == data.away_team.strip().lower():
+    # Validar primero para no descontar análisis cuando los equipos son iguales.
+    home_name = data.home_team.strip()
+    away_name = data.away_team.strip()
+    if home_name.lower() == away_name.lower():
         raise HTTPException(status_code=400, detail="Selecciona dos equipos diferentes.")
+
+    used, limit = consume_analysis(user)
     lh = max(0.05, (data.home_scored + data.away_conceded) / 2)
     la = max(0.05, (data.away_scored + data.home_conceded) / 2)
     ph, pa = [poisson(lh, i) for i in range(11)], [poisson(la, i) for i in range(11)]
@@ -924,7 +938,7 @@ def analyze(data: MatchInput, user=Depends(get_current_user)):
     fouls_total = home_fouls + away_fouls if home_fouls is not None and away_fouls is not None else None
 
     return {
-        "home_team": data.home_team.strip(), "away_team": data.away_team.strip(),
+        "home_team": home_name, "away_team": away_name,
         "expected_goals": {"home": round(lh, 2), "away": round(la, 2)},
         "probabilities": {
             "home_win": round(home_win * 100, 1), "draw": round(draw * 100, 1),
