@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.5.3"
+APP_VERSION = "0.5.4"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -431,20 +431,53 @@ def admin_list_users(admin=Depends(get_current_user)):
 
 @app.post("/api/admin/users/plan")
 def admin_update_user_plan(data: AdminPlanInput, admin=Depends(get_current_user)):
-    """Cambia FREE/PREMIUM usando la sesión verificada del administrador."""
+    """Cambia el plan y confirma en Redis que quedó guardado antes de responder."""
     if not is_admin_user(admin):
         raise HTTPException(status_code=403, detail="Acceso exclusivo del administrador.")
+
     email = normalize_email(data.email)
-    raw = redis_required(["GET", user_key(email)])
+    requested_plan = str(data.plan).strip().lower()
+    if requested_plan not in ("free", "premium"):
+        raise HTTPException(status_code=400, detail="El plan solicitado no es válido.")
+
+    key = user_key(email)
+    raw = redis_required(["GET", key])
     if not raw:
         raise HTTPException(status_code=404, detail="No existe una cuenta con ese correo.")
-    user = json.loads(raw)
-    user["plan"] = data.plan
+    try:
+        user = json.loads(raw)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=503, detail="No se pudo interpretar la cuenta guardada.")
+    if not isinstance(user, dict):
+        raise HTTPException(status_code=503, detail="Los datos de la cuenta no tienen un formato válido.")
+
+    user["email"] = email
+    user["plan"] = requested_plan
     user["updated_at"] = datetime.now(TIMEZONE).isoformat()
-    if data.plan == "free":
+    if requested_plan == "free":
         user.pop("premium_expires_at", None)
-    redis_required(["SET", user_key(email), json.dumps(user)])
-    return {"success": True, "email": email, "plan": data.plan}
+
+    write_result = redis_required(["SET", key, json.dumps(user, ensure_ascii=False)])
+    if write_result != "OK":
+        raise HTTPException(status_code=503, detail="Redis no confirmó el guardado del nuevo plan.")
+
+    # Verificación inmediata: no informar éxito hasta leer el mismo plan desde Redis.
+    saved_raw = redis_required(["GET", key])
+    if not saved_raw:
+        raise HTTPException(status_code=503, detail="El cambio se envió, pero la cuenta no apareció al verificar el guardado.")
+    try:
+        saved_user = json.loads(saved_raw)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=503, detail="El cambio se envió, pero no se pudo verificar la cuenta guardada.")
+
+    saved_plan = str(saved_user.get("plan", "free")).strip().lower() if isinstance(saved_user, dict) else ""
+    if saved_plan != requested_plan:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Redis no confirmó el plan solicitado. Plan encontrado: {saved_plan or 'desconocido'}. No se mostrará como activado."
+        )
+
+    return {"success": True, "email": email, "plan": saved_plan, "verified": True}
 
 
 @app.post("/api/admin/set-plan")
