@@ -40,28 +40,7 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
 <body>
 <div class="container">
 <header><div class="logo"><img src="/static/apuesta-perfecta-logo(1).webp" alt="Escudo Apuesta Perfecta"></div><h1>APUESTA PERFECTA PRO</h1>
-<section class="auth-card" id="authCard" aria-label="Acceso a la cuenta">
-  <h2 class="section-title">🔐 REGISTRO E INICIO DE SESIÓN</h2>
-  <div id="authFormWrap">
-    <p class="note">Regístrate o inicia sesión para acceder a tu cuenta y consultar tu plan.</p>
-    <div class="auth-tabs">
-      <button type="button" id="tabLogin" class="active" onclick="cambiarModoAuth('login')">INICIAR SESIÓN</button>
-      <button type="button" id="tabRegister" onclick="cambiarModoAuth('register')">REGISTRARSE</button>
-    </div>
-    <form id="authForm" onsubmit="enviarAuth(event)">
-      <label for="authEmail">Correo electrónico</label>
-      <input id="authEmail" type="email" autocomplete="email" placeholder="tu correo electrónico" required>
-      <label for="authPassword">Contraseña</label>
-      <input id="authPassword" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
-      <button id="authSubmit" type="submit">🔑 INICIAR SESIÓN</button>
-    </form>
-  </div>
-  <div id="authAccountWrap" class="auth-hidden">
-    <div class="auth-account" id="authAccountInfo">Sesión iniciada.</div>
-    <button type="button" onclick="cerrarSesion()">CERRAR SESIÓN</button>
-  </div>
-  <div id="authMessage" class="auth-message" role="status" aria-live="polite"></div>
-</section><div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO · VERSIÓN 0.5.2</div><div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div></header>
+<div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO · VERSIÓN 0.5.2</div><div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div></header>
 
 
 
@@ -83,7 +62,28 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
 
 <section class="page" id="page-proximos"><h2 class="page-heading">📅 PRÓXIMOS PARTIDOS</h2><div class="card"><h2 class="section-title">🌎 SELECCIÓN DE COMPETICIÓN</h2><label>País y liga</label><select id="ligaProximos"><option value="">Cargando ligas...</option></select><p class="note" id="estadoProximos">Selecciona una liga para consultar sus equipos y próximos encuentros.</p><div class="divider"></div><label>Próximos partidos</label><select id="partido" disabled><option value="">Primero selecciona una liga</option></select><div id="detalleProximo" class="note"></div><button onclick="usarPartidoSeleccionado()">USAR ESTE PARTIDO EN EL ANALIZADOR</button></div><div class="card"><h2 class="section-title">🏆 TABLA DE CLASIFICACIÓN</h2><button id="btnClasificacion" onclick="cargarClasificacion()" disabled>🏆 VER CLASIFICACIÓN</button><div id="resultadoClasificacion"></div></div></section>
 
-<section class="page" id="page-ajustes"><h2 class="page-heading">⚙️ AJUSTES</h2><div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.5.2<br>Backend esperado: versión 0.5.1<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
+<section class="page" id="page-ajustes"><h2 class="page-heading">⚙️ AJUSTES</h2><div class="card"><section class="auth-card" id="authCard" aria-label="Acceso a la cuenta">
+  <h2 class="section-title">🔐 REGISTRO E INICIO DE SESIÓN</h2>
+  <div id="authFormWrap">
+    <p class="note">Regístrate o inicia sesión para acceder a tu cuenta y consultar tu plan.</p>
+    <div class="auth-tabs">
+      <button type="button" id="tabLogin" class="active" onclick="cambiarModoAuth('login')">INICIAR SESIÓN</button>
+      <button type="button" id="tabRegister" onclick="cambiarModoAuth('register')">REGISTRARSE</button>
+    </div>
+    <form id="authForm" onsubmit="enviarAuth(event)">
+      <label for="authEmail">Correo electrónico</label>
+      <input id="authEmail" type="email" autocomplete="email" placeholder="tu correo electrónico" required>
+      <label for="authPassword">Contraseña</label>
+      <input id="authPassword" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
+      <button id="authSubmit" type="submit">🔑 INICIAR SESIÓN</button>
+    </form>
+  </div>
+  <div id="authAccountWrap" class="auth-hidden">
+    <div class="auth-account" id="authAccountInfo">Sesión iniciada.</div>
+    <button type="button" onclick="cerrarSesion()">CERRAR SESIÓN</button>
+  </div>
+  <div id="authMessage" class="auth-message" role="status" aria-live="polite"></div>
+</section></div><div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.5.2<br>Backend esperado: versión 0.5.1<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
 
 <footer>APUESTA PERFECTA PRO · ANÁLISIS ESTADÍSTICO DEPORTIVO<br>Las probabilidades son estimaciones matemáticas, no garantías.</footer></div>
 <nav class="bottom-nav" aria-label="Navegación principal"><button class="nav-btn active" data-page="inicio" onclick="irPagina('inicio')"><span class="ico">🏠</span>Inicio</button><button class="nav-btn" data-page="analizador" onclick="irPagina('analizador')"><span class="ico">📊</span>Analizador</button><button class="nav-btn" data-page="jugadores" onclick="irPagina('jugadores')"><span class="ico">🎯</span>Jugadores</button><button class="nav-btn" data-page="combinadas" onclick="irPagina('combinadas')"><span class="ico">🧩</span>Combinadas</button><button class="nav-btn" data-page="envivo" onclick="irPagina('envivo')"><span class="ico">🔴</span>En vivo</button><button class="nav-btn" data-page="proximos" onclick="irPagina('proximos')"><span class="ico">📅</span>Próximos</button><button class="nav-btn" data-page="ajustes" onclick="irPagina('ajustes')"><span class="ico">⚙️</span>Ajustes</button></nav>
