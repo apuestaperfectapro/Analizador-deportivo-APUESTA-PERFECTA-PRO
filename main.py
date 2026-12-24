@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -16,11 +17,13 @@ import time
 import base64
 import psycopg
 from psycopg.rows import dict_row
+
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.4.7"
+APP_VERSION = "0.4.8"
 
 app = FastAPI(title="APUESTA PERFECTA PRO", version=APP_VERSION)
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+
 
 # --------------------------------------------------
 # CACHE LOCAL + UPSTASH REDIS PERSISTENTE
@@ -785,6 +788,51 @@ def test_cache():
             None if connected else REDIS_LAST_ERROR
         )
     }
+
+
+# --------------------------------------------------
+# PRUEBA DE CONEXION CON NEON POSTGRESQL
+# --------------------------------------------------
+
+@app.get("/api/database/test")
+def test_database():
+    database_url = os.getenv("DATABASE_URL", "").strip()
+
+    if not database_url:
+        return {
+            "configured": False,
+            "connected": False,
+            "message": "Falta DATABASE_URL en Render."
+        }
+
+    try:
+        with psycopg.connect(
+            database_url,
+            connect_timeout=10
+        ) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                result = cursor.fetchone()
+
+        connected = bool(result and result[0] == 1)
+
+        return {
+            "configured": True,
+            "connected": connected,
+            "message": (
+                "Neon PostgreSQL conectado."
+                if connected
+                else "No se pudo comprobar la conexión."
+            )
+        }
+
+    except Exception as error:
+        return {
+            "configured": True,
+            "connected": False,
+            "message": "No se pudo conectar con Neon PostgreSQL.",
+            "diagnostic": type(error).__name__
+        }
 
 
 @app.get("/api/sportapi/test")
