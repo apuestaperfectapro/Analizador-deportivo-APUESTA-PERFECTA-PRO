@@ -8,61 +8,11 @@
 <style>
 :root{--bg:#07111f;--panel:#101e30;--panel2:#14263b;--green:#10d99a;--green2:#059669;--blue:#38bdf8;--text:#f1f5f9;--muted:#91a4ba;--border:#263b53;--red:#fb7185}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
-body{
- margin:0;
- padding:12px 12px 92px;
- background:
- radial-gradient(ellipse at 5% 0%,rgba(56,189,248,.30),transparent 35%),
- radial-gradient(ellipse at 95% 0%,rgba(16,217,154,.28),transparent 35%),
- radial-gradient(ellipse at 50% 100%,rgba(5,150,105,.20),transparent 45%),
- linear-gradient(145deg,#030914,#0a1c30 55%,#04121c);
- background-size:200% 200%;
- animation:fondoEstadio 14s ease-in-out infinite;
- color:var(--text);
- font-family:Arial,Helvetica,sans-serif;
- min-height:100vh;
- position:relative;
- isolation:isolate;
-}
-body::before{
- content:"";
- position:fixed;
- inset:0;
- z-index:-2;
- pointer-events:none;
- background-image:linear-gradient(rgba(3,10,22,.38),rgba(3,10,22,.68)),url("data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201600%201000%22%3E%0A%3Cdefs%3E%0A%20%3ClinearGradient%20id%3D%22sky%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23061326%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23102c49%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23061a25%22%2F%3E%3C%2FlinearGradient%3E%0A%20%3ClinearGradient%20id%3D%22stands%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%231b4960%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23071a2c%22%2F%3E%3C%2FlinearGradient%3E%0A%20%3ClinearGradient%20id%3D%22field%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23087b61%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23032b2a%22%2F%3E%3C%2FlinearGradient%3E%0A%20%3CradialGradient%20id%3D%22glow%22%3E%3Cstop%20stop-color%3D%22%23d9ffff%22%20stop-opacity%3D%22.9%22%2F%3E%3Cstop%20offset%3D%22.18%22%20stop-color%3D%22%2371e9ff%22%20stop-opacity%3D%22.35%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2338bdf8%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%0A%20%3Cfilter%20id%3D%22blur%22%3E%3CfeGaussianBlur%20stdDeviation%3D%2222%22%2F%3E%3C%2Ffilter%3E%0A%3C%2Fdefs%3E%0A%3Crect%20width%3D%221600%22%20height%3D%221000%22%20fill%3D%22url%28%23sky%29%22%2F%3E%0A%3Cellipse%20cx%3D%22160%22%20cy%3D%22170%22%20rx%3D%22280%22%20ry%3D%22210%22%20fill%3D%22url%28%23glow%29%22%20filter%3D%22url%28%23blur%29%22%2F%3E%0A%3Cellipse%20cx%3D%221440%22%20cy%3D%22170%22%20rx%3D%22280%22%20ry%3D%22210%22%20fill%3D%22url%28%23glow%29%22%20filter%3D%22url%28%23blur%29%22%2F%3E%0A%3Cg%20opacity%3D%22.95%22%3E%0A%20%3Cpath%20d%3D%22M0%20300%20Q800%2080%201600%20300%20L1600%20710%20Q800%20480%200%20710Z%22%20fill%3D%22%23071525%22%2F%3E%0A%20%3Cpath%20d%3D%22M0%20330%20Q800%20120%201600%20330%20L1600%20410%20Q800%20205%200%20410Z%22%20fill%3D%22url%28%23stands%29%22%2F%3E%0A%20%3Cpath%20d%3D%22M0%20430%20Q800%20220%201600%20430%20L1600%20500%20Q800%20290%200%20500Z%22%20fill%3D%22%2312354a%22%2F%3E%0A%20%3Cpath%20d%3D%22M0%20520%20Q800%20320%201600%20520%20L1600%20590%20Q800%20390%200%20590Z%22%20fill%3D%22%230b293d%22%2F%3E%0A%20%3Cpath%20d%3D%22M0%20610%20Q800%20420%201600%20610%20L1600%20700%20Q800%20500%200%20700Z%22%20fill%3D%22%23061c2d%22%2F%3E%0A%3C%2Fg%3E%0A%3Cg%20stroke%3D%22%238beaff%22%20stroke-opacity%3D%22.23%22%20stroke-width%3D%225%22%20fill%3D%22none%22%3E%0A%20%3Cpath%20d%3D%22M0%20370%20Q800%20160%201600%20370%22%2F%3E%3Cpath%20d%3D%22M0%20465%20Q800%20260%201600%20465%22%2F%3E%0A%20%3Cpath%20d%3D%22M0%20555%20Q800%20355%201600%20555%22%2F%3E%3Cpath%20d%3D%22M0%20650%20Q800%20455%201600%20650%22%2F%3E%0A%3C%2Fg%3E%0A%3Cg%20fill%3D%22%23d8ffff%22%20opacity%3D%22.75%22%3E%0A%20%3Cpath%20d%3D%22M90%2090h12v130H90zM70%2090h52v12H70zM1480%2090h12v130h-12zM1460%2090h52v12h-52z%22%2F%3E%0A%20%3Cpath%20d%3D%22M50%20105l110%200%2040%2040H10zM1400%20145l40-40h110l40%2040z%22%20fill%3D%22%23c8f7ff%22%20opacity%3D%22.5%22%2F%3E%0A%3C%2Fg%3E%0A%3Cg%20fill%3D%22%23b7f5ff%22%20opacity%3D%22.8%22%3E%0A%3Ccircle%20cx%3D%2265%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%2265%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%2265%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%2265%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22103%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22103%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22103%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22103%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22141%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22141%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22141%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22141%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22179%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22179%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22179%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22179%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22217%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22217%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22217%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22217%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22255%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22255%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22255%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22255%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22293%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22293%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22293%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22293%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22331%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22331%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22331%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22331%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22369%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22369%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22369%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22369%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22407%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22407%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22407%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22407%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22445%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22445%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22445%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22445%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22483%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22483%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22483%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22483%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22521%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22521%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22521%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22521%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22559%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22559%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22559%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22559%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22597%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22597%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22597%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22597%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22635%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22635%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22635%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22635%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22673%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22673%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22673%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22673%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22711%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22711%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22711%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22711%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22749%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22749%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22749%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22749%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22787%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22787%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22787%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22787%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22825%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22825%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22825%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22825%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22863%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22863%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22863%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22863%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22901%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22901%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22901%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22901%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22939%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22939%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22939%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22939%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22977%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22977%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22977%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22977%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221015%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221015%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221015%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221015%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221053%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221053%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221053%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221053%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221091%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221091%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221091%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221091%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221129%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221129%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221129%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221129%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221167%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221167%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221167%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221167%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221205%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221205%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221205%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221205%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221243%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221243%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221243%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221243%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221281%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221281%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221281%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221281%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221319%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221319%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221319%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221319%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221357%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221357%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221357%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221357%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221395%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221395%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221395%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221395%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221433%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221433%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221433%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221433%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221471%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221471%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221471%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221471%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221509%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221509%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221509%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221509%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221547%22%20cy%3D%22350%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221547%22%20cy%3D%22445%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221547%22%20cy%3D%22540%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%221547%22%20cy%3D%22635%22%20r%3D%225%22%2F%3E%0A%3C%2Fg%3E%0A%3Cpath%20d%3D%22M0%20700%20Q800%20560%201600%20700%20L1600%201000H0Z%22%20fill%3D%22url%28%23field%29%22%2F%3E%0A%3Cpath%20d%3D%22M0%20775%20Q800%20650%201600%20775%22%20fill%3D%22none%22%20stroke%3D%22%239bf7dc%22%20stroke-opacity%3D%22.25%22%20stroke-width%3D%225%22%2F%3E%0A%3Cpath%20d%3D%22M0%20865%20Q800%20740%201600%20865%22%20fill%3D%22none%22%20stroke%3D%22%239bf7dc%22%20stroke-opacity%3D%22.18%22%20stroke-width%3D%224%22%2F%3E%0A%3Cpath%20d%3D%22M800%20700V1000M480%20750%20Q800%20690%201120%20750V1000H480Z%22%20fill%3D%22none%22%20stroke%3D%22%23d2fff0%22%20stroke-opacity%3D%22.32%22%20stroke-width%3D%224%22%2F%3E%0A%3Ccircle%20cx%3D%22800%22%20cy%3D%22850%22%20r%3D%2295%22%20fill%3D%22none%22%20stroke%3D%22%23d2fff0%22%20stroke-opacity%3D%22.25%22%20stroke-width%3D%224%22%2F%3E%0A%3Crect%20width%3D%221600%22%20height%3D%221000%22%20fill%3D%22%23020914%22%20opacity%3D%22.26%22%2F%3E%0A%3C%2Fsvg%3E");
- background-size:cover;
- background-position:center center;
- background-repeat:no-repeat;
- opacity:.92;
-}
-body::after{
- content:"";
- position:fixed;
- left:0;
- right:0;
- bottom:0;
- height:35vh;
- z-index:-1;
- pointer-events:none;
- background:
- repeating-linear-gradient(90deg,transparent 0 48px,rgba(16,217,154,.025) 49px 50px),
- linear-gradient(180deg,transparent,rgba(16,217,154,.08));
- opacity:.8;
-}
-@keyframes fondoEstadio{
- 0%{background-position:0% 0%}
- 50%{background-position:100% 100%}
- 100%{background-position:0% 0%}
-}
-@keyframes lucesEstadio{
- from{opacity:.45}
- to{opacity:1}
-}
-.container{max-width:850px;margin:auto}
-header{text-align:center;padding:15px 8px 18px}
-.logo{width:88px;height:88px;border-radius:22px;display:grid;place-items:center;margin:auto auto 10px;background:linear-gradient(145deg,#142b43,#07111f);border:1px solid #10d99a88;box-shadow:0 0 20px #10d99a55,0 0 45px #38bdf822;overflow:hidden}
-.logo img{width:100%;height:100%;object-fit:contain;padding:5px;filter:drop-shadow(0 3px 7px #0009)}
+body{margin:0;padding:12px 12px 92px;background:radial-gradient(ellipse at 5% 0%,rgba(56,189,248,.30),transparent 35%),radial-gradient(ellipse at 95% 0%,rgba(16,217,154,.28),transparent 35%),radial-gradient(ellipse at 50% 100%,rgba(5,150,105,.20),transparent 45%),linear-gradient(145deg,#030914,#0a1c30 55%,#04121c);background-size:200% 200%;animation:fondoEstadio 14s ease-in-out infinite;color:var(--text);font-family:Arial,Helvetica,sans-serif;min-height:100vh;position:relative;isolation:isolate}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background-image:linear-gradient(rgba(3,10,22,.38),rgba(3,10,22,.68)),url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000'%3E%3Cdefs%3E%3ClinearGradient id='sky' x2='0' y2='1'%3E%3Cstop stop-color='%23061326'/%3E%3Cstop offset='.55' stop-color='%23102c49'/%3E%3Cstop offset='1' stop-color='%23061a25'/%3E%3C/linearGradient%3E%3ClinearGradient id='field' x2='0' y2='1'%3E%3Cstop stop-color='%23087b61'/%3E%3Cstop offset='1' stop-color='%23032b2a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='url(%23sky)'/%3E%3Cpath d='M0 300 Q800 80 1600 300 L1600 710 Q800 480 0 710Z' fill='%23071525'/%3E%3Cpath d='M0 330 Q800 120 1600 330 L1600 410 Q800 205 0 410Z' fill='%2312354a'/%3E%3Cpath d='M0 430 Q800 220 1600 430 L1600 500 Q800 290 0 500Z' fill='%230b293d'/%3E%3Cpath d='M0 520 Q800 320 1600 520 L1600 590 Q800 390 0 590Z' fill='%23061c2d'/%3E%3Cpath d='M0 700 Q800 560 1600 700 L1600 1000H0Z' fill='url(%23field)'/%3E%3Cpath d='M0 775 Q800 650 1600 775 M800 700V1000 M480 750 Q800 690 1120 750V1000H480Z' fill='none' stroke='%239bf7dc' stroke-opacity='.25' stroke-width='5'/%3E%3Ccircle cx='800' cy='850' r='95' fill='none' stroke='%23d2fff0' stroke-opacity='.25' stroke-width='4'/%3E%3Crect width='1600' height='1000' fill='%23020914' opacity='.26'/%3E%3C/svg%3E");background-size:cover;background-position:center;background-repeat:no-repeat;opacity:.92}
+body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:35vh;z-index:-1;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 48px,rgba(16,217,154,.025) 49px 50px),linear-gradient(180deg,transparent,rgba(16,217,154,.08));opacity:.8}
+@keyframes fondoEstadio{0%{background-position:0% 0%}50%{background-position:100% 100%}100%{background-position:0% 0%}}
+.container{max-width:850px;margin:auto}header{text-align:center;padding:15px 8px 18px}.logo{width:88px;height:88px;border-radius:22px;display:grid;place-items:center;margin:auto auto 10px;background:linear-gradient(145deg,#142b43,#07111f);border:1px solid #10d99a88;box-shadow:0 0 20px #10d99a55,0 0 45px #38bdf822;overflow:hidden}.logo img{width:100%;height:100%;object-fit:contain;padding:5px;filter:drop-shadow(0 3px 7px #0009)}
 h1{font-size:23px;color:var(--green);margin:8px 0}.subtitle{color:var(--muted);font-size:11px;letter-spacing:2px}.status{display:inline-block;margin-top:11px;padding:7px 12px;background:#10d99a18;border:1px solid #10d99a44;color:var(--green);border-radius:20px;font-size:11px}
 .card{background:linear-gradient(145deg,var(--panel),#0d1929);border:1px solid var(--border);padding:16px;border-radius:17px;margin:13px 0;box-shadow:0 10px 30px #0003}.section-title{color:var(--green);font-size:15px;margin:0 0 15px;letter-spacing:.4px}label{display:block;color:var(--muted);font-size:12px;margin:12px 0 6px}input,select{width:100%;padding:13px;border-radius:9px;border:1px solid var(--border);background:#071525;color:white;font-size:15px;outline:none}input:focus,select:focus{border-color:var(--green)}select:disabled{opacity:.55}input::placeholder{color:#61758c}
 .team-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.team-box{background:var(--panel2);border:1px solid var(--border);border-radius:13px;padding:12px}.team-label{font-weight:bold;color:var(--green);font-size:13px}.note{font-size:11px;color:var(--muted);line-height:1.6}
@@ -74,622 +24,135 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
 .warning{background:#f59e0b12;border:1px solid #f59e0b44;padding:12px;border-radius:10px;color:#fbbf24;font-size:12px;line-height:1.6}.error{color:#fda4af;background:#fb718515;border:1px solid #fb718555;padding:13px;border-radius:10px}.telegram{display:block;text-align:center;text-decoration:none;padding:15px;border-radius:12px;margin:18px 0;background:#168D62;color:white;font-weight:bold}footer{text-align:center;color:var(--muted);font-size:11px;padding:12px}
 .tabla-contenedor{width:100%;overflow-x:auto;margin-top:14px;border:1px solid var(--border);border-radius:10px}.tabla-clasificacion{width:100%;min-width:650px;border-collapse:collapse;font-size:12px;text-align:center}.tabla-clasificacion th{background:#14263b;color:var(--green);padding:12px 8px;white-space:nowrap}.tabla-clasificacion td{padding:11px 8px;border-top:1px solid var(--border);white-space:nowrap}.tabla-clasificacion tr:nth-child(even){background:#14263b55}.tabla-clasificacion .equipo{text-align:left;font-weight:bold}.tabla-clasificacion .puntos{color:var(--green);font-weight:900}.forma{display:inline-flex;gap:3px;justify-content:center}.forma span{width:19px;height:19px;border-radius:5px;display:inline-grid;place-items:center;font-size:10px;font-weight:bold;color:#07111f}.forma .W{background:#10d99a}.forma .D{background:#fbbf24}.forma .L{background:#fb7185}
 .shooter-card{background:#14263b;border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0}.shooter-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.shooter-name{font-weight:bold;font-size:13px}.shooter-position{font-size:10px;color:var(--muted);margin-top:4px}.shooter-average{color:var(--green);font-weight:bold;font-size:18px}.shooter-bar{height:9px;background:#263b53;border-radius:10px;overflow:hidden;margin:10px 0}.shooter-bar-fill{height:100%;background:linear-gradient(90deg,#059669,#10d99a);border-radius:10px}.shooter-details{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.shooter-details div{background:#071525;padding:8px 5px;border-radius:8px;text-align:center;font-size:10px;color:var(--muted)}.shooter-details b{display:block;color:var(--green);font-size:14px;margin-top:4px}.shooter-chart{background:#0b1929;border:1px solid var(--border);padding:12px;border-radius:12px;margin:12px 0}.shooter-chart-row{display:grid;grid-template-columns:95px 1fr 28px;gap:8px;align-items:center;margin:10px 0;font-size:11px}.shooter-chart-track{height:12px;background:#263b53;border-radius:10px;overflow:hidden}.shooter-chart-fill{height:100%;background:linear-gradient(90deg,#087b61,#10d99a);border-radius:10px}
-.shooter-market{background:#0b1929;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:10px}
-.shooter-market-title{font-size:11px;font-weight:900;color:var(--green);margin-bottom:8px}
-.shooter-lines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.shooter-line{background:#14263b;border:1px solid var(--border);border-radius:8px;padding:8px}
-.shooter-line span{display:block;font-size:10px;color:var(--muted)}
-.shooter-line b{display:block;font-size:15px;color:var(--green);margin-top:4px}
-.shooter-line small{display:block;font-size:9px;color:var(--muted);margin-top:3px}
-.shooter-unavailable{font-size:10px;color:var(--muted);line-height:1.5}
+.shooter-market{background:#0b1929;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:10px}.shooter-market-title{font-size:11px;font-weight:900;color:var(--green);margin-bottom:8px}.shooter-lines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.shooter-line{background:#14263b;border:1px solid var(--border);border-radius:8px;padding:8px}.shooter-line span{display:block;font-size:10px;color:var(--muted)}.shooter-line b{display:block;font-size:15px;color:var(--green);margin-top:4px}.shooter-line small{display:block;font-size:9px;color:var(--muted);margin-top:3px}.shooter-unavailable{font-size:10px;color:var(--muted);line-height:1.5}
 
-.page{display:none}.page.active{display:block}.page-heading{font-size:18px;color:var(--green);margin:8px 0 14px}.home-tile{background:#14263b;border:1px solid var(--border);border-radius:13px;padding:15px;margin:9px 0}
-.home-tile b{color:var(--green)}
+#authCard{display:block!important;visibility:visible!important;opacity:1!important;position:relative;z-index:10;width:100%;max-width:850px;margin:12px auto 14px;min-height:120px;text-align:left} .auth-card{background:linear-gradient(145deg,#10283a,#0b1929);border:1px solid #10d99a66;padding:15px;border-radius:16px;margin:8px 0 16px;box-shadow:0 10px 28px #0004}.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.auth-tabs button{margin:0;padding:11px;background:#14263b;color:var(--muted);box-shadow:none;border:1px solid var(--border)}.auth-tabs button.active{background:linear-gradient(100deg,#059669,#10d99a);color:#03251c;border-color:var(--green)}.auth-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.auth-actions button{margin:8px 0}.auth-message{font-size:12px;line-height:1.5;margin-top:8px;min-height:18px}.auth-account{background:#071525;border:1px solid var(--border);padding:12px;border-radius:10px;font-size:13px;line-height:1.7}.auth-account b{color:var(--green)}.auth-hidden{display:none!important}
+
+.page{display:none}.page.active{display:block}.page-heading{font-size:18px;color:var(--green);margin:8px 0 14px}.home-tile{background:#14263b;border:1px solid var(--border);border-radius:13px;padding:15px;margin:9px 0}.home-tile b{color:var(--green)}
 .bottom-nav{position:fixed;z-index:50;bottom:0;left:0;right:0;background:#081525f5;border-top:1px solid #2b4058;display:flex;justify-content:flex-start;overflow-x:auto;gap:2px;padding:7px 5px calc(7px + env(safe-area-inset-bottom));backdrop-filter:blur(12px)}.nav-btn{flex:0 0 20%;min-width:66px;max-width:100px;margin:0;padding:7px 2px;background:transparent;color:var(--muted);box-shadow:none;border-radius:9px;font-size:10px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:4px}.nav-btn .ico{font-size:19px}.nav-btn.active{background:#10d99a18;color:var(--green)}
 .live-card{background:#14263b;border:1px solid var(--border);border-radius:13px;padding:13px;margin:10px 0}.live-top{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:10px}.live-score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;text-align:center;font-weight:bold}.live-score .score-now{color:var(--green);font-size:22px}.live-status{color:#fb7185;font-weight:bold}.muted{color:var(--muted)}.small-btn{padding:10px;font-size:12px}
-.escudo-preview{min-height:75px;display:flex;align-items:center;justify-content:center;gap:9px;margin-top:12px;color:var(--muted);font-size:12px;text-align:center}.escudo-preview img{width:55px;height:55px;object-fit:contain;filter:drop-shadow(0 3px 5px #0008)}
-.escudo-fallback{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,#10d99a,#087b61);color:#fff;font-size:17px;font-weight:900;flex-shrink:0}
-.escudos-partido{display:flex;align-items:center;justify-content:center;gap:18px;margin:14px 0;text-align:center}.escudo-equipo{display:flex;flex-direction:column;align-items:center;gap:7px;max-width:42%;font-size:12px}.escudo-equipo img{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 3px 5px #0008)}.escudos-vs{color:var(--green);font-weight:900;font-size:14px}
-.proximo-escudos{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0}.proximo-escudos img{width:38px;height:38px;object-fit:contain}.proximo-escudos strong{font-size:12px}
+.escudo-preview{min-height:75px;display:flex;align-items:center;justify-content:center;gap:9px;margin-top:12px;color:var(--muted);font-size:12px;text-align:center}.escudo-preview img{width:55px;height:55px;object-fit:contain;filter:drop-shadow(0 3px 5px #0008)}.escudo-fallback{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,#10d99a,#087b61);color:#fff;font-size:17px;font-weight:900;flex-shrink:0}
+.escudos-partido{display:flex;align-items:center;justify-content:center;gap:18px;margin:14px 0;text-align:center}.escudo-equipo{display:flex;flex-direction:column;align-items:center;gap:7px;max-width:42%;font-size:12px}.escudo-equipo img{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 3px 5px #0008)}.escudos-vs{color:var(--green);font-weight:900;font-size:14px}.proximo-escudos{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0}.proximo-escudos img{width:38px;height:38px;object-fit:contain}.proximo-escudos strong{font-size:12px}
+.stat-pair{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:8px 0}.stat-pair>div{background:#14263b;padding:10px;border-radius:9px;font-size:12px}.stat-pair small{display:block;color:var(--muted);margin-bottom:5px}.stat-pair b{color:var(--green);font-size:16px}
 @media(max-width:560px){body{padding:8px 9px 88px}.team-grid{grid-template-columns:1fr}.card{padding:13px}h1{font-size:21px}.shooter-chart-row{grid-template-columns:82px 1fr 25px}.shooter-name{font-size:12px}.nav-btn{font-size:9px;min-width:62px}.live-score{font-size:12px}}
 </style>
 </head>
 <body>
 <div class="container">
-<header>
- <div class="logo"><img src="/static/apuesta-perfecta-logo(1).webp" alt="Escudo Apuesta Perfecta"></div><h1>APUESTA PERFECTA PRO</h1>
- <div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO</div>
- <div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div>
-</header>
+<header><div class="logo"><img src="/static/apuesta-perfecta-logo(1).webp" alt="Escudo Apuesta Perfecta"></div><h1>APUESTA PERFECTA PRO</h1>
+<section class="auth-card" id="authCard" aria-label="Acceso a la cuenta">
+  <h2 class="section-title">🔐 REGISTRO E INICIO DE SESIÓN</h2>
+  <div id="authFormWrap">
+    <p class="note">Regístrate o inicia sesión para acceder a tu cuenta y consultar tu plan.</p>
+    <div class="auth-tabs">
+      <button type="button" id="tabLogin" class="active" onclick="cambiarModoAuth('login')">INICIAR SESIÓN</button>
+      <button type="button" id="tabRegister" onclick="cambiarModoAuth('register')">REGISTRARSE</button>
+    </div>
+    <form id="authForm" onsubmit="enviarAuth(event)">
+      <label for="authEmail">Correo electrónico</label>
+      <input id="authEmail" type="email" autocomplete="email" placeholder="tu correo electrónico" required>
+      <label for="authPassword">Contraseña</label>
+      <input id="authPassword" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
+      <button id="authSubmit" type="submit">🔑 INICIAR SESIÓN</button>
+    </form>
+  </div>
+  <div id="authAccountWrap" class="auth-hidden">
+    <div class="auth-account" id="authAccountInfo">Sesión iniciada.</div>
+    <button type="button" onclick="cerrarSesion()">CERRAR SESIÓN</button>
+  </div>
+  <div id="authMessage" class="auth-message" role="status" aria-live="polite"></div>
+</section><div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO · VERSIÓN 0.5.2</div><div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div></header>
+
+
+
 
 <section class="page active" id="page-inicio">
- <h2 class="page-heading">🏠 INICIO</h2>
- <div class="card">
-  <h2 class="section-title">BIENVENIDO A APUESTA PERFECTA PRO</h2>
-  <p class="note">Plataforma de análisis estadístico de fútbol. Consulta datos, estudia partidos y construye combinadas con criterio.</p>
-  <div class="home-tile"><b>⚽ Analizador</b><br><span class="note">Probabilidades, goles esperados y mercados estadísticos.</span></div>
-  <div class="home-tile"><b>🎯 Jugadores</b><br><span class="note">Consulta los rematadores de cada equipo.</span></div>
-  <div class="home-tile"><b>🧩 Combinadas</b><br><span class="note">Calcula la cuota conjunta y la probabilidad estimada de tus selecciones.</span></div>
-  <div class="home-tile"><b>🔴 En vivo</b><br><span class="note">Marcadores en directo con actualización automática cada 60 segundos.</span></div>
-  <button onclick="irPagina('analizador')">📊 ABRIR ANALIZADOR</button>
-  <button onclick="irPagina('envivo')">🔴 VER PARTIDOS EN VIVO</button>
- </div>
- <div class="card"><h2 class="section-title">🌎 COMPETICIONES DISPONIBLES</h2><p class="note">Selecciona una liga desde Próximos partidos para cargar sus equipos y encuentros.</p><div id="resumenLigas" class="muted">Cargando competiciones...</div></div>
-</section>
+<h2 class="page-heading">🏠 INICIO</h2><div class="card"><h2 class="section-title">BIENVENIDO A APUESTA PERFECTA PRO</h2><p class="note">Plataforma de análisis estadístico de fútbol. Consulta datos, estudia partidos y construye combinadas con criterio.</p>
+<div class="home-tile"><b>⚽ Analizador</b><br><span class="note">Probabilidades, goles esperados y mercados estadísticos.</span></div><div class="home-tile"><b>🎯 Jugadores</b><br><span class="note">Consulta los rematadores de cada equipo.</span></div><div class="home-tile"><b>🧩 Combinadas</b><br><span class="note">Calcula la cuota conjunta y la probabilidad estimada de tus selecciones.</span></div><div class="home-tile"><b>🔴 En vivo</b><br><span class="note">Marcadores en directo con actualización automática cada 60 segundos.</span></div><button onclick="irPagina('analizador')">📊 ABRIR ANALIZADOR</button><button onclick="irPagina('envivo')">🔴 VER PARTIDOS EN VIVO</button></div>
+<div class="card"><h2 class="section-title">🌎 COMPETICIONES DISPONIBLES</h2><p class="note">Selecciona una liga desde Próximos partidos para cargar sus equipos y encuentros.</p><div id="resumenLigas" class="muted">Cargando competiciones...</div></div></section>
 
-<section class="page" id="page-analizador">
- <h2 class="page-heading">📊 ANALIZADOR DE PARTIDOS</h2>
- <div class="card">
-  <h2 class="section-title">🌎 SELECCIÓN DE COMPETICIÓN</h2>
-  <label>País y liga</label><select id="liga"><option value="">Cargando ligas...</option></select><p class="note" id="estadoLigas">Conectando con SportAPI...</p>
-  <div class="divider"></div><h2 class="section-title">⚽ SELECCIÓN DEL PARTIDO</h2>
-  <div class="team-grid">
-   <div class="team-box"><div class="team-label">🏠 EQUIPO LOCAL</div><label>Seleccionar equipo</label><select id="local" disabled><option value="">Primero selecciona una liga</option></select><div id="escudoLocal" class="escudo-preview"></div></div>
-   <div class="team-box"><div class="team-label">✈️ EQUIPO VISITANTE</div><label>Seleccionar equipo</label><select id="visitante" disabled><option value="">Primero selecciona una liga</option></select><div id="escudoVisitante" class="escudo-preview"></div></div>
-  </div>
-  <div class="divider"></div><h2 class="section-title">📊 DATOS COMPLEMENTARIOS</h2><p class="note">Goles, tarjetas y tiros se consultan automáticamente. Los córners quedan manuales.</p>
-  <div class="team-grid"><div><label>Córners equipo local</label><input id="cornL" type="number" min="0" step="0.1" value="5"></div><div><label>Córners equipo visitante</label><input id="cornV" type="number" min="0" step="0.1" value="5"></div></div>
-  <button id="btnAnalizar" onclick="analizar()">📊 ANALIZAR PARTIDO AUTOMÁTICAMENTE</button>
- </div>
- <div class="card result" id="resultado"></div>
-</section>
+<section class="page" id="page-analizador"><h2 class="page-heading">📊 ANALIZADOR DE PARTIDOS</h2><div class="card"><h2 class="section-title">🌎 SELECCIÓN DE COMPETICIÓN</h2><label>País y liga</label><select id="liga"><option value="">Cargando ligas...</option></select><p class="note" id="estadoLigas">Conectando con SportAPI...</p><div class="divider"></div><h2 class="section-title">⚽ SELECCIÓN DEL PARTIDO</h2>
+<div class="team-grid"><div class="team-box"><div class="team-label">🏠 EQUIPO LOCAL</div><label>Seleccionar equipo</label><select id="local" disabled><option value="">Primero selecciona una liga</option></select><div id="escudoLocal" class="escudo-preview"></div></div><div class="team-box"><div class="team-label">✈️ EQUIPO VISITANTE</div><label>Seleccionar equipo</label><select id="visitante" disabled><option value="">Primero selecciona una liga</option></select><div id="escudoVisitante" class="escudo-preview"></div></div></div>
+<div class="divider"></div><h2 class="section-title">📊 DATOS COMPLEMENTARIOS</h2><p class="note">Goles, tarjetas y tiros se consultan automáticamente. Los córners quedan manuales.</p><div class="team-grid"><div><label>Córners equipo local</label><input id="cornL" type="number" min="0" step="0.1" value="5"></div><div><label>Córners equipo visitante</label><input id="cornV" type="number" min="0" step="0.1" value="5"></div></div><button id="btnAnalizar" onclick="analizar()">📊 ANALIZAR PARTIDO AUTOMÁTICAMENTE</button></div><div class="card result" id="resultado"></div></section>
 
-<section class="page" id="page-jugadores">
- <h2 class="page-heading">🎯 ESTADÍSTICAS DE JUGADORES</h2>
- <div class="card">
-  <h2 class="section-title">🌎 SELECCIONA LA COMPETICIÓN</h2>
-  <label>País y liga</label><select id="ligaJugadores"><option value="">Cargando ligas...</option></select>
-  <div class="divider"></div><h2 class="section-title">⚽ SELECCIONA EL EQUIPO</h2>
-  <label>Equipo</label><select id="equipoJugadores" disabled><option value="">Primero selecciona una liga</option></select>
-  <button id="btnJugadores" onclick="consultarJugadores()" disabled>🎯 CONSULTAR REMATADORES</button>
-  <div id="jugadoresInfo" class="note">Selecciona una competición y un equipo para consultar sus jugadores con más remates.</div>
- </div>
- <div class="card"><p class="note">También puedes consultar los rematadores de ambos equipos automáticamente al ejecutar un análisis desde la sección Analizador.</p><button class="small-btn" onclick="irPagina('analizador')">📊 IR AL ANALIZADOR</button></div>
-</section>
+<section class="page" id="page-jugadores"><h2 class="page-heading">🎯 ESTADÍSTICAS DE JUGADORES</h2><div class="card"><h2 class="section-title">🌎 SELECCIONA LA COMPETICIÓN</h2><label>País y liga</label><select id="ligaJugadores"><option value="">Cargando ligas...</option></select><div class="divider"></div><h2 class="section-title">⚽ SELECCIONA EL EQUIPO</h2><label>Equipo</label><select id="equipoJugadores" disabled><option value="">Primero selecciona una liga</option></select><button id="btnJugadores" onclick="consultarJugadores()" disabled>🎯 CONSULTAR REMATADORES</button><div id="jugadoresInfo" class="note">Selecciona una competición y un equipo para consultar sus jugadores con más remates.</div></div><div class="card"><p class="note">También puedes consultar los rematadores de ambos equipos automáticamente al ejecutar un análisis desde la sección Analizador.</p><button class="small-btn" onclick="irPagina('analizador')">📊 IR AL ANALIZADOR</button></div></section>
 
-<section class="page" id="page-combinadas">
- <h2 class="page-heading">🧩 CONSTRUCTOR DE COMBINADAS</h2>
- <div class="card">
-  <p class="note">Introduce las cuotas decimales de tus selecciones. La herramienta calcula la cuota total multiplicada y una probabilidad conjunta aproximada suponiendo independencia entre selecciones.</p>
-  <div id="selecciones"><label>Selección 1 — cuota</label><input class="cuota-combi" type="number" min="1.01" step="0.01" placeholder="Ej. 1.50"><label>Selección 2 — cuota</label><input class="cuota-combi" type="number" min="1.01" step="0.01" placeholder="Ej. 1.70"></div>
-  <button class="small-btn" onclick="agregarSeleccion()">＋ AGREGAR SELECCIÓN</button><button onclick="calcularCombinada()">CALCULAR COMBINADA</button>
-  <div id="resultadoCombinada"></div>
-  <p class="note">La probabilidad derivada de cuotas es implícita y no elimina el margen de la casa. Las selecciones de un mismo partido pueden estar correlacionadas.</p>
- </div>
-</section>
+<section class="page" id="page-combinadas"><h2 class="page-heading">🧩 CONSTRUCTOR DE COMBINADAS</h2><div class="card"><p class="note">Introduce las cuotas decimales de tus selecciones. La herramienta calcula la cuota total multiplicada y una probabilidad conjunta aproximada suponiendo independencia entre selecciones.</p><div id="selecciones"><label>Selección 1 — cuota</label><input class="cuota-combi" type="number" min="1.01" step="0.01" placeholder="Ej. 1.50"><label>Selección 2 — cuota</label><input class="cuota-combi" type="number" min="1.01" step="0.01" placeholder="Ej. 1.70"></div><button class="small-btn" onclick="agregarSeleccion()">＋ AGREGAR SELECCIÓN</button><button onclick="calcularCombinada()">CALCULAR COMBINADA</button><div id="resultadoCombinada"></div><p class="note">La probabilidad derivada de cuotas es implícita y no elimina el margen de la casa. Las selecciones de un mismo partido pueden estar correlacionadas.</p></div></section>
 
-<section class="page" id="page-envivo">
- <h2 class="page-heading">🔴 PARTIDOS EN VIVO</h2>
- <div class="card"><div class="live-top"><span id="estadoLive">Consultando partidos...</span><span>Actualización: 60 s</span></div><button class="small-btn" id="btnLive" onclick="cargarEnVivo(true)">↻ ACTUALIZAR AHORA</button><div id="listaLive"><p class="note">Conectando con SportAPI...</p></div><p class="note" id="horaLive"></p></div>
-</section>
+<section class="page" id="page-envivo"><h2 class="page-heading">🔴 PARTIDOS EN VIVO</h2><div class="card"><div class="live-top"><span id="estadoLive">Consultando partidos...</span><span>Actualización: 60 s</span></div><button class="small-btn" id="btnLive" onclick="cargarEnVivo(true)">↻ ACTUALIZAR AHORA</button><div id="listaLive"><p class="note">Conectando con SportAPI...</p></div><p class="note" id="horaLive"></p></div></section>
 
-<section class="page" id="page-proximos">
- <h2 class="page-heading">📅 PRÓXIMOS PARTIDOS</h2>
- <div class="card">
-  <h2 class="section-title">🌎 SELECCIÓN DE COMPETICIÓN</h2><label>País y liga</label><select id="ligaProximos"><option value="">Cargando ligas...</option></select>
-  <p class="note" id="estadoProximos">Selecciona una liga para consultar sus equipos y próximos encuentros.</p>
-  <div class="divider"></div><label>Próximos partidos</label><select id="partido" disabled><option value="">Primero selecciona una liga</option></select>
-  <div id="detalleProximo" class="note"></div>
-  <button onclick="usarPartidoSeleccionado()">USAR ESTE PARTIDO EN EL ANALIZADOR</button>
- </div>
- <div class="card"><h2 class="section-title">🏆 TABLA DE CLASIFICACIÓN</h2><button id="btnClasificacion" onclick="cargarClasificacion()" disabled>🏆 VER CLASIFICACIÓN</button><div id="resultadoClasificacion"></div></div>
-</section>
+<section class="page" id="page-proximos"><h2 class="page-heading">📅 PRÓXIMOS PARTIDOS</h2><div class="card"><h2 class="section-title">🌎 SELECCIÓN DE COMPETICIÓN</h2><label>País y liga</label><select id="ligaProximos"><option value="">Cargando ligas...</option></select><p class="note" id="estadoProximos">Selecciona una liga para consultar sus equipos y próximos encuentros.</p><div class="divider"></div><label>Próximos partidos</label><select id="partido" disabled><option value="">Primero selecciona una liga</option></select><div id="detalleProximo" class="note"></div><button onclick="usarPartidoSeleccionado()">USAR ESTE PARTIDO EN EL ANALIZADOR</button></div><div class="card"><h2 class="section-title">🏆 TABLA DE CLASIFICACIÓN</h2><button id="btnClasificacion" onclick="cargarClasificacion()" disabled>🏆 VER CLASIFICACIÓN</button><div id="resultadoClasificacion"></div></div></section>
 
-<section class="page" id="page-ajustes">
- <h2 class="page-heading">⚙️ AJUSTES</h2>
- <div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div>
- <div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Backend esperado: versión 0.4.5<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div>
-</section>
+<section class="page" id="page-ajustes"><h2 class="page-heading">⚙️ AJUSTES</h2><div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.5.2<br>Backend esperado: versión 0.5.1<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
 
-<footer>APUESTA PERFECTA PRO · ANÁLISIS ESTADÍSTICO DEPORTIVO<br>Las probabilidades son estimaciones matemáticas, no garantías.</footer>
-</div>
-
-<nav class="bottom-nav" aria-label="Navegación principal">
- <button class="nav-btn active" data-page="inicio" onclick="irPagina('inicio')"><span class="ico">🏠</span>Inicio</button>
- <button class="nav-btn" data-page="analizador" onclick="irPagina('analizador')"><span class="ico">📊</span>Analizador</button>
- <button class="nav-btn" data-page="jugadores" onclick="irPagina('jugadores')"><span class="ico">🎯</span>Jugadores</button>
- <button class="nav-btn" data-page="combinadas" onclick="irPagina('combinadas')"><span class="ico">🧩</span>Combinadas</button>
- <button class="nav-btn" data-page="envivo" onclick="irPagina('envivo')"><span class="ico">🔴</span>En vivo</button>
- <button class="nav-btn" data-page="proximos" onclick="irPagina('proximos')"><span class="ico">📅</span>Próximos</button>
- <button class="nav-btn" data-page="ajustes" onclick="irPagina('ajustes')"><span class="ico">⚙️</span>Ajustes</button>
-</nav>
+<footer>APUESTA PERFECTA PRO · ANÁLISIS ESTADÍSTICO DEPORTIVO<br>Las probabilidades son estimaciones matemáticas, no garantías.</footer></div>
+<nav class="bottom-nav" aria-label="Navegación principal"><button class="nav-btn active" data-page="inicio" onclick="irPagina('inicio')"><span class="ico">🏠</span>Inicio</button><button class="nav-btn" data-page="analizador" onclick="irPagina('analizador')"><span class="ico">📊</span>Analizador</button><button class="nav-btn" data-page="jugadores" onclick="irPagina('jugadores')"><span class="ico">🎯</span>Jugadores</button><button class="nav-btn" data-page="combinadas" onclick="irPagina('combinadas')"><span class="ico">🧩</span>Combinadas</button><button class="nav-btn" data-page="envivo" onclick="irPagina('envivo')"><span class="ico">🔴</span>En vivo</button><button class="nav-btn" data-page="proximos" onclick="irPagina('proximos')"><span class="ico">📅</span>Próximos</button><button class="nav-btn" data-page="ajustes" onclick="irPagina('ajustes')"><span class="ico">⚙️</span>Ajustes</button></nav>
 
 <script>
 const API="";
 let partidosDisponibles=[],partidoSeleccionado=null,ultimoAnalisisHTML="",liveTimer=null,contadorSeleccion=2;
 let mapaEscudos={};
+function escapar(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function crearSlug(n){return String(n).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
+function numero(v){if(v===null||v===undefined||v==="")return null;const n=Number(v);return Number.isFinite(n)?n:null;}
+function mostrar(v,d=1){const n=numero(v);return n===null?"Sin dato":n.toFixed(d);}
+function registrarEscudos(equipos){(equipos||[]).forEach(t=>{if(t&&t.name&&t.logo_url)mapaEscudos[t.name.toLowerCase()]=t.logo_url;});}
+function obtenerEscudo(n){return mapaEscudos[String(n||"").toLowerCase()]||"";}
+function htmlEscudoEquipo(n){const u=obtenerEscudo(n),ini=String(n||"Equipo").split(" ").filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase(),img=u?`<img src="${escapar(u)}" alt="Escudo de ${escapar(n)}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">`:"";return `<div class="escudo-equipo">${img}<span class="escudo-fallback" style="${u?'display:none':''}">${escapar(ini||"⚽")}</span><b>${escapar(n)}</b></div>`;}
+function bloqueEscudosPartido(l,v){return `<div class="escudos-partido">${htmlEscudoEquipo(l)}<span class="escudos-vs">VS</span>${htmlEscudoEquipo(v)}</div>`;}
+function mostrarEscudo(n,id){const c=document.getElementById(id);if(c)c.innerHTML=n?htmlEscudoEquipo(n):"";}
+function actualizarEscudosAnalizador(){mostrarEscudo(document.getElementById("local").value,"escudoLocal");mostrarEscudo(document.getElementById("visitante").value,"escudoVisitante");}
+async function fetchConTiempo(url,op={},ms=25000){const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),ms);try{return await fetch(url,{...op,signal:ctl.signal});}catch(e){if(e.name==="AbortError")throw new Error("La consulta tardó más de "+Math.round(ms/1000)+" segundos. Intenta nuevamente.");throw e;}finally{clearTimeout(tm);}}
+async function leerJSON(r,mensaje="Respuesta inválida del servidor"){let d;try{d=await r.json();}catch{throw new Error(mensaje);}if(!r.ok)throw new Error(d.detail||d.message||"Error HTTP "+r.status);return d;}
 
-function escapar(valor){return String(valor??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function crearSlug(nombre){return nombre.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
-function numero(valor){if(valor===null||valor===undefined||valor==="")return null;const n=Number(valor);return Number.isFinite(n)?n:null;}
-function mostrar(valor,decimales=1){const n=numero(valor);return n===null?"Sin dato":n.toFixed(decimales);}
-function porcentaje(valor){const n=numero(valor);return n===null?"Sin dato":n.toFixed(1)+"%";}
+let modoAuth='login';
+function cambiarModoAuth(modo){modoAuth=modo==='register'?'register':'login';const l=document.getElementById('tabLogin'),r=document.getElementById('tabRegister'),b=document.getElementById('authSubmit'),pw=document.getElementById('authPassword');l.classList.toggle('active',modoAuth==='login');r.classList.toggle('active',modoAuth==='register');b.textContent=modoAuth==='login'?'🔑 INICIAR SESIÓN':'✨ CREAR CUENTA';pw.autocomplete=modoAuth==='login'?'current-password':'new-password';document.getElementById('authMessage').textContent='';}
+function mostrarMensajeAuth(msg,tipo='info'){const el=document.getElementById('authMessage');el.textContent=msg;el.style.color=tipo==='error'?'#fda4af':tipo==='ok'?'var(--green)':'var(--muted)';}
+async function cargarEstadoAuth(){const form=document.getElementById('authFormWrap'),cuenta=document.getElementById('authAccountWrap');form.classList.remove('auth-hidden');try{const r=await fetchConTiempo(API+'/api/auth/me',{credentials:'same-origin'},12000);if(!r.ok){cuenta.classList.add('auth-hidden');return;}const d=await r.json();const u=d.user||d.account||d;const email=u.email||d.email||'Cuenta activa';const plan=u.plan||d.plan||'Free';const limite=u.daily_limit??d.daily_limit??u.limit??d.limit;document.getElementById('authAccountInfo').innerHTML='<b>Sesión iniciada</b><br>'+escapar(email)+'<br>Plan: '+escapar(plan)+(limite!==undefined?' · Límite diario: '+escapar(limite):'');cuenta.classList.remove('auth-hidden');}catch(e){cuenta.classList.add('auth-hidden');mostrarMensajeAuth('No se pudo comprobar la sesión. Puedes intentar iniciar sesión o registrarte.','error');}}
+async function enviarAuth(ev){ev.preventDefault();const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value,btn=document.getElementById('authSubmit');if(!email||!password){mostrarMensajeAuth('Completa el correo y la contraseña.','error');return;}btn.disabled=true;btn.textContent=modoAuth==='login'?'ENTRANDO...':'CREANDO CUENTA...';mostrarMensajeAuth('Conectando con el servidor...');try{const ruta=modoAuth==='login'?'/api/auth/login':'/api/auth/register';const r=await fetchConTiempo(API+ruta,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({email,password})},20000);const d=await leerJSON(r,'El servidor no devolvió una respuesta válida.');mostrarMensajeAuth(d.message||(modoAuth==='login'?'Inicio de sesión correcto.':'Cuenta creada correctamente.'),'ok');await cargarEstadoAuth();if(!document.getElementById('authAccountWrap').classList.contains('auth-hidden'))document.getElementById('authPassword').value='';}catch(e){mostrarMensajeAuth(e.message||'No se pudo completar la operación.','error');}finally{btn.disabled=false;btn.textContent=modoAuth==='login'?'🔑 INICIAR SESIÓN':'✨ CREAR CUENTA';}}
+async function cerrarSesion(){try{const r=await fetchConTiempo(API+'/api/auth/logout',{method:'POST',credentials:'same-origin'},12000);if(!r.ok)throw new Error('No se pudo cerrar la sesión.');document.getElementById('authFormWrap').classList.remove('auth-hidden');document.getElementById('authAccountWrap').classList.add('auth-hidden');document.getElementById('authPassword').value='';mostrarMensajeAuth('Sesión cerrada correctamente.','ok');cambiarModoAuth('login');}catch(e){mostrarMensajeAuth(e.message,'error');}}
 
-function registrarEscudos(equipos){
- (equipos||[]).forEach(t=>{
-  if(t&&t.name&&t.logo_url)mapaEscudos[t.name.toLowerCase()]=t.logo_url;
- });
-}
-function obtenerEscudo(nombre){
- return mapaEscudos[String(nombre||"").toLowerCase()]||"";
-}
-function htmlEscudoEquipo(nombre){
- const url=obtenerEscudo(nombre);
- const iniciales=String(nombre||"Equipo").split(" ").filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase();
- const imagen=url?`<img src="${escapar(url)}" alt="Escudo de ${escapar(nombre)}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">`:"";
- return `<div class="escudo-equipo">${imagen}<span class="escudo-fallback" style="${url?'display:none':''}">${escapar(iniciales||"⚽")}</span><b>${escapar(nombre)}</b></div>`;
-}
-function bloqueEscudosPartido(local,visitante){
- return `<div class="escudos-partido">${htmlEscudoEquipo(local)}<span class="escudos-vs">VS</span>${htmlEscudoEquipo(visitante)}</div>`;
-}
-function mostrarEscudo(nombre,contenedor){
- const caja=document.getElementById(contenedor);
- if(!caja)return;
- if(!nombre){caja.innerHTML="";return;}
- caja.innerHTML=htmlEscudoEquipo(nombre);
-}
-function actualizarEscudosAnalizador(){
- mostrarEscudo(document.getElementById("local").value,"escudoLocal");
- mostrarEscudo(document.getElementById("visitante").value,"escudoVisitante");
-}
-
-async function fetchConTiempo(url,opciones={},tiempo=25000){
- const controlador=new AbortController();
- const temporizador=setTimeout(()=>controlador.abort(),tiempo);
- try{
-  return await fetch(url,{...opciones,signal:controlador.signal});
- }catch(e){
-  if(e.name==="AbortError")throw new Error("La consulta tardó más de "+Math.round(tiempo/1000)+" segundos. SportAPI no respondió a tiempo. Intenta nuevamente.");
-  throw e;
- }finally{clearTimeout(temporizador);}
-}
-
-// La lista de competiciones se descarga una sola vez y se reutiliza en todos los selectores.
-let ligasPrincipalesCache=null;
-let solicitudLigasCompartida=null;
-
-function normalizarLiga(valor){
- return String(valor||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-}
-
-function esCompeticionPrincipal(liga){
- const pais=normalizarLiga(liga.country);
- const nombre=normalizarLiga(liga.name);
- const texto=nombre+" "+pais;
- // Copas internacionales solicitadas.
- if(/champions league|uefa champions|europa league|uefa europa|copa libertadores|libertadores|copa sudamericana|sudamericana/.test(nombre))return true;
- // Primeras divisiones: se valida país y nombre para no incluir segundas divisiones.
- const reglas=[
-  {p:/england|inglaterra|united kingdom/,l:/premier league/},
-  {p:/spain|espana/,l:/laliga|la liga/},
-  {p:/italy|italia/,l:/serie a/},
-  {p:/germany|alemania/,l:/bundesliga/},
-  {p:/france|francia/,l:/ligue 1/},
-  {p:/portugal/,l:/primeira liga|liga portugal/},
-  {p:/netherlands|paises bajos|holanda/,l:/eredivisie/},
-  {p:/colombia/,l:/liga betplay|primera a|categoria primera a/},
-  {p:/brazil|brasil/,l:/serie a|brasileirao/},
-  {p:/argentina/,l:/liga profesional|primera division/},
-  {p:/mexico/,l:/liga mx/},
-  {p:/united states|usa|estados unidos/,l:/major league soccer|(^| )mls( |$)/}
- ];
- return reglas.some(r=>r.p.test(pais)&&r.l.test(nombre));
-}
-
-async function obtenerLigasPrincipales(){
- if(ligasPrincipalesCache)return ligasPrincipalesCache;
- if(!solicitudLigasCompartida){
-  solicitudLigasCompartida=(async()=>{
-   const r=await fetchConTiempo(API+"/api/leagues",{},25000);
-   const d=await r.json();
-   if(!r.ok||!Array.isArray(d.leagues))throw new Error(d.detail||"No se pudieron cargar las competiciones.");
-   const filtradas=d.leagues.filter(l=>l&&l.id&&l.name&&esCompeticionPrincipal(l));
-   if(!filtradas.length)throw new Error("SportAPI respondió, pero no reconocimos los nombres de las ligas principales. No se mostrarán ligas incorrectas.");
-   ligasPrincipalesCache=filtradas;
-   return filtradas;
-  })().catch(e=>{solicitudLigasCompartida=null;throw e;});
- }
- return solicitudLigasCompartida;
-}
-
-function llenarSelectorLigas(selector,ligas){
- if(!selector)return;
- selector.innerHTML='<option value="">Selecciona país y liga</option>';
- ligas.forEach(l=>{
-  const o=document.createElement("option");
-  o.value=l.id;
-  o.textContent=(l.country||"Internacional")+" — "+l.name;
-  selector.appendChild(o);
- });
- selector.disabled=false;
-}
-
-async function cargarLigasJugadores(){
- const liga=document.getElementById("ligaJugadores");
- if(!liga)return;
- liga.disabled=true;
- try{
-  const ligas=await obtenerLigasPrincipales();
-  llenarSelectorLigas(liga,ligas);
- }catch(e){
-  liga.innerHTML='<option value="">Error cargando ligas</option>';
-  const info=document.getElementById("jugadoresInfo");
-  if(info)info.innerHTML='<div class="error">'+escapar(e.message)+'</div>';
- }finally{liga.disabled=false;}
-}
-
-async function cargarEquiposJugadores(id){
- const equipo=document.getElementById("equipoJugadores");
- const info=document.getElementById("jugadoresInfo");
- const boton=document.getElementById("btnJugadores");
- equipo.disabled=true;boton.disabled=true;
- equipo.innerHTML='<option value="">Cargando equipos...</option>';
- info.textContent="Consultando equipos de la competición...";
- if(!id){
-  equipo.innerHTML='<option value="">Primero selecciona una liga</option>';
-  info.textContent="Selecciona una competición y un equipo.";
-  boton.disabled=true;return;
- }
- try{
-  const r=await fetchConTiempo(API+"/api/leagues/"+encodeURIComponent(id)+"/teams",{},25000);
-  const d=await r.json();
-  if(!r.ok||!Array.isArray(d.teams))throw new Error(d.detail||"No se pudieron cargar los equipos.");
-  registrarEscudos(d.teams);
-  equipo.innerHTML='<option value="">Selecciona un equipo</option>';
-  d.teams.forEach(t=>{
-   if(!t.name)return;
-   const o=document.createElement("option");o.value=t.name;o.textContent=t.name;equipo.appendChild(o);
-  });
-  equipo.disabled=false;
-  info.textContent=d.teams.length?d.teams.length+" equipos disponibles. Selecciona uno para consultar sus rematadores.":"No se encontraron equipos en esta competición.";
- }catch(e){
-  equipo.innerHTML='<option value="">Error cargando equipos</option>';
-  info.innerHTML='<div class="error">'+escapar(e.message)+'</div>';
- }finally{boton.disabled=false;}
-}
-
-async function consultarJugadores(){
- const equipo=document.getElementById("equipoJugadores");
- const boton=document.getElementById("btnJugadores");
- const info=document.getElementById("jugadoresInfo");
- const nombre=equipo.value;
- if(!nombre){info.innerHTML='<div class="warning">Selecciona un equipo antes de consultar.</div>';return;}
- boton.disabled=true;boton.textContent="⏳ CONSULTANDO REMATADORES...";
- info.innerHTML='<p class="note">Buscando estadísticas de remates de '+escapar(nombre)+'...</p>';
- try{
-  const datos=await obtenerRematadores(nombre);
-  info.innerHTML=bloqueRematadores(nombre,datos);
- }catch(e){
-  info.innerHTML='<div class="error"><b>No se pudieron cargar los rematadores.</b><br>'+escapar(e.message)+'</div>';
- }finally{boton.disabled=false;boton.textContent="🎯 CONSULTAR REMATADORES";}
-}
-
-function irPagina(nombre){
- document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
- const pagina=document.getElementById("page-"+nombre);if(pagina)pagina.classList.add("active");
- document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===nombre));
- window.scrollTo({top:0,behavior:"smooth"});
- if(nombre==="envivo")cargarEnVivo();
-}
-function formatoFechaPartido(partido){
- const fecha=String(partido.datetime||partido.date||"");
- const partes=fecha.split(" ");const fp=(partes[0]||"").split("-");
- let bonita=partes[0]||"Fecha pendiente";
- if(fp.length===3)bonita=fp[2]+"/"+fp[1]+"/"+fp[0];
- const hora=partes[1]?partes[1].slice(0,5):"";
- return hora?bonita+" · "+hora:bonita;
-}
-
-async function cargarLigas(){
- const selectores=[document.getElementById("liga"),document.getElementById("ligaProximos")];
- const estado=document.getElementById("estadoLigas");
- try{
-  const ligas=await obtenerLigasPrincipales();
-  selectores.forEach(s=>llenarSelectorLigas(s,ligas));
-  estado.textContent="Competiciones principales: "+ligas.length;
-  document.getElementById("resumenLigas").textContent=ligas.length+" competiciones principales disponibles.";
-  document.getElementById("estadoProximos").textContent=ligas.length+" competiciones principales disponibles.";
- }catch(e){
-  selectores.forEach(s=>{if(s)s.innerHTML='<option value="">Error cargando ligas</option>';});
-  estado.textContent=e.message;
-  document.getElementById("estadoProximos").textContent=e.message;
- }
-}
-
-async function cargarClasificacion(){
- const id=document.getElementById("ligaProximos").value;
- const b=document.getElementById("btnClasificacion"),out=document.getElementById("resultadoClasificacion");
- if(!id){out.innerHTML='<div class="error">Primero selecciona una liga.</div>';return;}
- b.disabled=true;b.textContent="⏳ CARGANDO...";out.innerHTML='<p class="note">Consultando clasificación...</p>';
- try{
-  const r=await fetch(API+"/api/leagues/"+encodeURIComponent(id)+"/standings"),d=await r.json();
-  if(!r.ok||!Array.isArray(d.data))throw new Error(d.detail||"No hay clasificación disponible.");
-  if(!d.data.length)throw new Error("Esta competición todavía no tiene clasificación.");
-  const filas=d.data.map(x=>{
-   const t=x.team||{},forma=Array.isArray(x.form)?x.form:[];
-   const fh=forma.map(p=>{const z=String(p.result||"").toUpperCase();return ["W","D","L"].includes(z)?`<span class="${z}">${z}</span>`:"";}).join("");
-   return `<tr><td>${escapar(x.position)}</td><td class="equipo">${escapar(t.name||"Equipo")}</td><td>${escapar(x.played)}</td><td>${escapar(x.won)}</td><td>${escapar(x.draw)}</td><td>${escapar(x.lost)}</td><td>${escapar(x.goals_for)}</td><td>${escapar(x.goals_against)}</td><td>${escapar(x.goal_difference)}</td><td class="puntos">${escapar(x.points)}</td><td><div class="forma">${fh||"—"}</div></td></tr>`;
-  }).join("");
-  out.innerHTML=`<div class="match-title">${escapar(d.league?.name||"Clasificación")}</div><div class="match-sub">Temporada ${escapar(d.season||"actual")} · ${d.data.length} equipos</div><div class="tabla-contenedor"><table class="tabla-clasificacion"><thead><tr><th>POS</th><th>EQUIPO</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>PTS</th><th>FORMA</th></tr></thead><tbody>${filas}</tbody></table></div>`;
- }catch(e){out.innerHTML=`<div class="error">${escapar(e.message)}</div>`;}
- finally{b.disabled=false;b.textContent="🏆 ACTUALIZAR CLASIFICACIÓN";}
-}
-
-async function cargarEquipos(id){
- const local=document.getElementById("local"),visitante=document.getElementById("visitante");
- const partido=document.getElementById("partido"),estado=document.getElementById("estadoProximos");
- local.disabled=true;visitante.disabled=true;partido.disabled=true;partidoSeleccionado=null;
- document.getElementById("btnClasificacion").disabled=!id;
- document.getElementById("escudoLocal").innerHTML="";
- document.getElementById("escudoVisitante").innerHTML="";
- if(!id){
-  local.innerHTML=visitante.innerHTML='<option value="">Selecciona una liga primero</option>';
-  partido.innerHTML='<option value="">Selecciona una liga primero</option>';partidosDisponibles=[];return;
- }
- estado.textContent="Consultando equipos y próximos partidos...";
- try{
-  const r=await fetch(API+"/api/leagues/"+encodeURIComponent(id)+"/teams"),d=await r.json();
-  if(!r.ok||!Array.isArray(d.teams))throw new Error(d.detail||"No se pudieron obtener equipos.");
-  registrarEscudos(d.teams);
-  [local,visitante].forEach(s=>{
-   s.innerHTML='<option value="">Selecciona un equipo</option>';
-   d.teams.forEach(t=>{
-    if(!t.name)return;
-    const o=document.createElement("option");o.value=t.name;o.textContent=t.name;s.appendChild(o);
-   });
-   s.disabled=false;
-  });
-  partidosDisponibles=Array.isArray(d.upcoming_fixtures)?d.upcoming_fixtures:[];
-  partido.innerHTML='<option value="">Selecciona un próximo partido</option>';
-  partidosDisponibles.forEach((p,i)=>{
-   if(!p.home_team||!p.away_team)return;
-   const o=document.createElement("option");o.value=i;o.textContent=formatoFechaPartido(p)+" | "+p.home_team+" vs "+p.away_team;partido.appendChild(o);
-  });
-  partido.disabled=!partidosDisponibles.length;
-  estado.textContent=d.total+" equipos disponibles. Próximos partidos: "+partidosDisponibles.length+".";
- }catch(e){
-  estado.textContent=e.message;
-  local.innerHTML=visitante.innerHTML='<option value="">Error cargando equipos</option>';
-  partido.innerHTML='<option value="">No disponibles</option>';
- }
-}
-
-function seleccionarPartido(){
- const v=document.getElementById("partido").value;
- partidoSeleccionado=v===""?null:partidosDisponibles[Number(v)];
- const detalle=document.getElementById("detalleProximo");
- if(partidoSeleccionado){
-  document.getElementById("local").value=partidoSeleccionado.home_team;
-  document.getElementById("visitante").value=partidoSeleccionado.away_team;
-  actualizarEscudosAnalizador();
-  detalle.innerHTML=`<p>Seleccionado: ${escapar(partidoSeleccionado.home_team)} vs ${escapar(partidoSeleccionado.away_team)} · ${escapar(formatoFechaPartido(partidoSeleccionado))}</p>${bloqueEscudosPartido(partidoSeleccionado.home_team,partidoSeleccionado.away_team)}`;
- }else{detalle.textContent="";}
-}
-function usarPartidoSeleccionado(){
- if(!partidoSeleccionado){alert("Selecciona primero un partido.");return;}
- irPagina("analizador");
-}
-
-async function obtenerEquipo(nombre){
- const r=await fetch(API+"/api/team/"+encodeURIComponent(crearSlug(nombre))+"/averages12");
- let d;try{d=await r.json();}catch{throw new Error("Respuesta inválida para "+nombre);}
- if(!r.ok)throw new Error(d.detail||"No se pudieron obtener los datos de "+nombre);
- if(!d.averages||numero(d.averages.goals_for)===null||numero(d.averages.goals_against)===null)throw new Error("Faltan promedios de goles para "+nombre+".");
- return d;
-}
-
-async function obtenerRematadores(nombre){
- const r=await fetchConTiempo(API+"/api/team/"+encodeURIComponent(crearSlug(nombre))+"/shooters?limit=10",{},25000);
- let d;try{d=await r.json();}catch{throw new Error("Respuesta inválida al consultar rematadores.");}
- if(!r.ok||d.success===false)throw new Error(d.detail||"No se pudieron consultar jugadores de "+nombre);
- let jugadores=[];
- const candidatos=[d.players,d.ranking,d.shooters,d.data,d.top_players,d.results];
- for(const c of candidatos){
-  if(Array.isArray(c)){jugadores=c;break;}
-  if(c&&typeof c==="object"){
-   for(const k of ["players","ranking","shooters","results"])if(Array.isArray(c[k])){jugadores=c[k];break;}
-   if(jugadores.length)break;
-  }
- }
- if(!jugadores.length&&Array.isArray(d))jugadores=d;
- jugadores=jugadores.filter(x=>x&&typeof x==="object");
- jugadores.sort((a,b)=>(numero(b.shots_per_match)||0)-(numero(a.shots_per_match)||0));
- return{team:d.team||nombre,players:jugadores};
-}
-
-function probabilidadRemates(partidos,campo,linea){
- const valores=partidos
-  .map(p=>numero(p?.[campo]))
-  .filter(v=>v!==null);
- if(!valores.length)return null;
- const aciertos=valores.filter(v=>v>linea).length;
- const porcentaje=aciertos/valores.length*100;
- const devolucion=linea===2
-  ? valores.filter(v=>v===2).length/valores.length*100
-  : null;
- return {porcentaje,muestra:valores.length,devolucion};
-}
-function bloqueLineasRemates(partidos,campo,titulo){
- const lineas=[0.5,1.5,2,2.5];
- const items=lineas.map(linea=>{
-  const dato=probabilidadRemates(partidos,campo,linea);
-  if(!dato)return `<div class="shooter-line"><span>Más de ${linea.toFixed(1)}</span><b>Sin dato</b><small>SportAPI no entregó este registro</small></div>`;
-  const extra=linea===2
-   ? `<small>2 remates: ${dato.devolucion.toFixed(0)}% posible devolución · ${dato.muestra} partidos</small>`
-   : `<small>Basado en ${dato.muestra} partidos</small>`;
-  return `<div class="shooter-line"><span>Más de ${linea.toFixed(1)}</span><b>${dato.porcentaje.toFixed(1)}%</b>${extra}</div>`;
- }).join("");
- return `<div class="shooter-market"><div class="shooter-market-title">${titulo}</div><div class="shooter-lines">${items}</div></div>`;
-}
-function bloqueRematadores(nombre,d){
- const js=d.players||[];
- if(!js.length)return `<h3>${escapar(nombre)}</h3><div class="warning">SportAPI no devolvió estadísticas individuales de remates para este equipo. El análisis general sigue disponible.</div>`;
- const max=Math.max(1,...js.map(j=>numero(j.shots_per_match)||0));
- const tarjetas=js.map((j,i)=>{
-  const n=j.player||j.name||"Jugador";
-  const p=numero(j.shots_per_match);
-  const arco=numero(j.shots_on_target_per_match);
-  const a=p===null?0:Math.max(0,Math.min(100,p/max*100));
-  const partidos=Array.isArray(j.matches)?j.matches:[];
-  const tieneTotales=partidos.some(x=>numero(x?.shots)!==null);
-  const tieneArco=partidos.some(x=>numero(x?.shots_on_target)!==null);
-  const totalHTML=tieneTotales
-   ? bloqueLineasRemates(partidos,"shots","REMATES TOTALES")
-   : `<div class="shooter-market"><div class="shooter-market-title">REMATES TOTALES</div><div class="shooter-unavailable">Sin datos de remates totales en los partidos consultados.</div></div>`;
-  const arcoHTML=tieneArco
-   ? bloqueLineasRemates(partidos,"shots_on_target","REMATES A PUERTA (AL ARCO)")
-   : `<div class="shooter-market"><div class="shooter-market-title">REMATES A PUERTA (AL ARCO)</div><div class="shooter-unavailable">SportAPI no proporcionó datos de remates al arco para este jugador.</div></div>`;
-  return `<div class="shooter-card"><div class="shooter-top"><div><div class="shooter-name">${i+1}. ${escapar(n)}${j.shirt_number!=null?" · #"+escapar(j.shirt_number):""}</div><div class="shooter-position">${escapar(j.position||"Posición no disponible")}</div></div><div class="shooter-average">${mostrar(p,2)}</div></div><div class="note">Promedio de REMATES TOTALES por partido</div><div class="shooter-bar"><div class="shooter-bar-fill" style="width:${a}%"></div></div><div class="shooter-details"><div>Prom. últimos 5<b>${mostrar(j.last_5_shots,2)}</b></div><div>Prom. últimos 10<b>${mostrar(j.last_10_shots,2)}</b></div><div>Prom. A PUERTA<b>${mostrar(arco,2)}</b></div></div>${totalHTML}${arcoHTML}</div>`;
- }).join("");
- const barras=js.map(j=>{
-  const p=numero(j.shots_per_match),a=p===null?0:Math.max(0,Math.min(100,p/max*100));
-  return `<div class="shooter-chart-row"><span>${escapar(j.player||j.name||"Jugador")}</span><div class="shooter-chart-track"><div class="shooter-chart-fill" style="width:${a}%"></div></div><b>${mostrar(p,1)}</b></div>`;
- }).join("");
- return `<h3>${escapar(nombre)}</h3><p class="note">Jugadores consultados: ${js.length}. Ordenados por promedio de REMATES TOTALES. Los porcentajes de las líneas se calculan con los partidos individuales disponibles; no son garantías.</p><div class="shooter-chart"><b>📊 PROMEDIO DE REMATES TOTALES POR PARTIDO</b>${barras}</div>${tarjetas}`;
-}
-
-function barra(nombre,valor){
- const n=numero(valor),w=n===null?0:Math.max(0,Math.min(100,n));
- return `<div class="prob-row"><div class="prob-head"><span>${escapar(nombre)}</span><strong>${n===null?"Sin dato":n.toFixed(1)+"%"}</strong></div><div class="bar"><div class="bar-fill" style="width:${w}%"></div></div></div>`;
-}
-function bloqueEquipo(nombre,a){
- return `<h3>${escapar(nombre)}</h3><div class="team-stats"><div>Goles a favor: <b>${mostrar(a.goals_for)}</b><br>Goles en contra: <b>${mostrar(a.goals_against)}</b><br>Tiros totales: <b>${mostrar(a.shots)}</b><br>Tiros a puerta: <b>${mostrar(a.shots_on_target)}</b><br>Tiros fuera: <b>${mostrar(a.shots_off_target)}</b></div><div>Faltas: <b>${mostrar(a.fouls)}</b><br>Amarillas: <b>${mostrar(a.yellow_cards)}</b><br>Rojas: <b>${mostrar(a.red_cards)}</b><br>Atajadas: <b>${mostrar(a.saves)}</b><br>Asistencias: <b>${mostrar(a.assists)}</b></div><div>Pases: <b>${mostrar(a.total_passes,0)}</b><br>Precisión: <b>${mostrar(a.pass_accuracy,2)}%</b></div><div>Entradas: <b>${mostrar(a.tackles)}</b><br>Efectividad: <b>${mostrar(a.tackle_success,2)}%</b></div></div>`;
-}
-function bloqueEstadisticasReales(d){
- const l=d.home||{},v=d.away||{};
- const fila=(n,a,b)=>`<div class="team-stats"><div>${n}<br><b>${mostrar(a,2)}</b></div><div>${n}<br><b>${mostrar(b,2)}</b></div></div>`;
- return `<h2 class="section-title">📡 ESTADÍSTICAS REALES DEL PARTIDO</h2><div class="team-stats"><div><b>LOCAL</b></div><div><b>VISITANTE</b></div></div>${fila("Remates",l.shots,v.shots)}${fila("Remates al arco",l.shots_on_target,v.shots_on_target)}${fila("Remates fuera",l.shots_off_target,v.shots_off_target)}${fila("Faltas",l.fouls,v.fouls)}${fila("Tarjetas amarillas",l.yellow_cards,v.yellow_cards)}${fila("Tarjetas rojas",l.red_cards,v.red_cards)}${fila("Pases",l.total_passes,v.total_passes)}${fila("Precisión de pases (%)",l.pass_accuracy,v.pass_accuracy)}${fila("Atajadas",l.saves,v.saves)}${fila("Entradas",l.tackles,v.tackles)}`;
-}
-
-async function analizar(){
- const b=document.getElementById("btnAnalizar"),out=document.getElementById("resultado");
- const nl=document.getElementById("local").value.trim(),nv=document.getElementById("visitante").value.trim();
- const cl=numero(document.getElementById("cornL").value),cv=numero(document.getElementById("cornV").value);
- out.classList.add("show");
- if(!nl||!nv){out.innerHTML='<div class="error">Selecciona los dos equipos.</div>';return;}
- if(nl.toLowerCase()===nv.toLowerCase()){out.innerHTML='<div class="error">Selecciona dos equipos diferentes.</div>';return;}
- if(cl===null||cv===null||cl<0||cv<0){out.innerHTML='<div class="error">Introduce valores válidos para los córners.</div>';return;}
- b.disabled=true;b.textContent="⏳ CONSULTANDO SPORTAPI...";
- out.innerHTML='<p class="note">Buscando promedios y remates individuales...</p>';
- try{
-  const [el,ev]=await Promise.all([obtenerEquipo(nl),obtenerEquipo(nv)]);
-  const aL=el.averages,aV=ev.averages;let remHTML="";
-  try{
-   const [rl,rv]=await Promise.all([obtenerRematadores(nl),obtenerRematadores(nv)]);
-   remHTML=`<div class="divider"></div><h2 class="section-title">🎯 REMATES POR JUGADOR · TOTALES Y A PUERTA</h2>${bloqueRematadores(nl,rl)}<div class="divider"></div>${bloqueRematadores(nv,rv)}`;
-   document.getElementById("jugadoresInfo").innerHTML=remHTML;
-  }catch(e){
-   remHTML=`<div class="warning">No se pudieron consultar estadísticas individuales: ${escapar(e.message)}</div>`;
-   document.getElementById("jugadoresInfo").textContent="No hay ranking disponible para esta consulta.";
-  }
-  let reales="";
-  if(partidoSeleccionado?.id){
-   try{
-    const rs=await fetch(API+"/api/fixture/"+encodeURIComponent(partidoSeleccionado.id)+"/stats"),ds=await rs.json();
-    reales=rs.ok&&ds.available&&ds.data?bloqueEstadisticasReales(ds.data):'<div class="warning">Las estadísticas reales de este encuentro todavía no están disponibles.</div>';
-   }catch{reales='<div class="warning">No se pudieron consultar estadísticas específicas del encuentro.</div>';}
-  }
-  const payload={
-   home_team:nl,away_team:nv,
-   home_scored:aL.goals_for,home_conceded:aL.goals_against,
-   away_scored:aV.goals_for,away_conceded:aV.goals_against,
-   home_goals_avg:aL.goals_for,away_goals_avg:aV.goals_for,
-   home_corners_avg:cl,away_corners_avg:cv,
-   home_cards_avg:aL.yellow_cards??0,away_cards_avg:aV.yellow_cards??0,
-   home_shots_on_target_avg:aL.shots_on_target??0,away_shots_on_target_avg:aV.shots_on_target??0,
-   home_fouls_avg:aL.fouls??0,away_fouls_avg:aV.fouls??0,
-   home_yellow_cards_avg:aL.yellow_cards??0,away_yellow_cards_avg:aV.yellow_cards??0
-  };
-  const r=await fetch(API+"/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-  const d=await r.json();if(!r.ok)throw new Error(d.detail||"Error al realizar análisis.");
-  const eg=d.expected_goals||{},p=d.probabilities||{},c=d.corners||{},ca=d.cards||{},s=d.shots_on_target||{},evv=d.ev||{};
-  const pct=x=>{const n=numero(x);return n===null?null:(n<=1?n*100:n);};
-  const stat=(t,v)=>`<div class="stat"><small>${escapar(t)}</small><strong>${escapar(v)}</strong></div>`;
-  out.innerHTML=`<h2 class="section-title">🏆 RESULTADO DEL ANÁLISIS</h2><div class="match-title">${escapar(nl)} vs ${escapar(nv)}</div>${bloqueEscudosPartido(nl,nv)}<div class="match-sub">APUESTA PERFECTA PRO · ANÁLISIS AUTOMÁTICO</div><div class="divider"></div><h2 class="section-title">⚽ GOLES ESPERADOS</h2><div class="stat-grid">${stat("Goles esperados local",mostrar(eg.home,2))}${stat("Goles esperados visitante",mostrar(eg.away,2))}</div><div class="divider"></div><h2 class="section-title">🎯 MARCADOR MÁS PROBABLE</h2><div class="score">${escapar(d.predicted_score||"Sin dato")}</div><div class="divider"></div><h2 class="section-title">📊 PROBABILIDADES 1X2</h2>${barra("Victoria "+nl,pct(p.home_win))}${barra("Empate",pct(p.draw))}${barra("Victoria "+nv,pct(p.away_win))}<div class="divider"></div><h2 class="section-title">⚽ MERCADOS DE GOLES</h2>${barra("Más de 0.5 goles",pct(p.over_0_5))}${barra("Más de 1.5 goles",pct(p.over_1_5))}${barra("Más de 2.5 goles",pct(p.over_2_5))}${barra("Más de 3.5 goles",pct(p.over_3_5))}${barra("Ambos equipos marcan",pct(p.btts))}<div class="divider"></div><h2 class="section-title">📐 ESTADÍSTICAS PROYECTADAS</h2><div class="team-stats"><div><b>LOCAL</b><br>Córners: ${mostrar(c.home,2)}<br>Tarjetas: ${mostrar(ca.home,2)}<br>Tiros a puerta: ${mostrar(s.home,2)}</div><div><b>VISITANTE</b><br>Córners: ${mostrar(c.away,2)}<br>Tarjetas: ${mostrar(ca.away,2)}<br>Tiros a puerta: ${mostrar(s.away,2)}</div></div><div class="stat-grid">${stat("Córners totales",mostrar(c.total,2))}${stat("Tarjetas totales",mostrar(ca.total,2))}${stat("Tiros a puerta totales",mostrar(s.total,2))}</div><div class="divider"></div><h2 class="section-title">💰 ANÁLISIS DE VALOR (EV)</h2><div class="stat-grid">${stat("EV Más de 2.5",mostrar(evv.over_2_5,3))}${stat("EV Ambos marcan",mostrar(evv.btts,3))}</div><div class="divider"></div><h2 class="section-title">📚 PROMEDIOS DE LOS ÚLTIMOS 12 PARTIDOS</h2>${bloqueEquipo(nl,aL)}<div class="divider"></div>${bloqueEquipo(nv,aV)}${remHTML}<div class="divider"></div>${reales}<div class="divider"></div><div class="warning">${escapar(d.note||"Las probabilidades son estimaciones estadísticas y no garantizan resultados.")}</div>`;
-  ultimoAnalisisHTML=out.innerHTML;
- }catch(e){out.innerHTML=`<div class="error"><b>⚠️ ERROR EN EL ANÁLISIS</b><br><br>${escapar(e.message)}</div>`;}
- finally{b.disabled=false;b.textContent="📊 ANALIZAR PARTIDO AUTOMÁTICAMENTE";}
-}
-
-async function cargarEnVivo(forzar=false){
- const out=document.getElementById("listaLive"),estado=document.getElementById("estadoLive"),btn=document.getElementById("btnLive");
- if(!out)return;
- if(forzar){btn.disabled=true;btn.textContent="CONSULTANDO...";}
- estado.textContent="Consultando SportAPI...";
- try{
-  const r=await fetch(API+"/api/live"+(forzar?"?refresh=1":"")),d=await r.json();
-  if(!r.ok||d.success===false)throw new Error(d.detail||"No se pudieron consultar los partidos en vivo.");
-  const matches=Array.isArray(d.matches)?d.matches:[];
-  if(!matches.length)out.innerHTML='<div class="warning">⚽ No hay partidos en vivo disponibles en este momento. La pantalla volverá a consultar automáticamente.</div>';
-  else out.innerHTML=matches.map(m=>{
-   const hn=m.home_team||m.home?.name||"Local",an=m.away_team||m.away?.name||"Visitante";
-   const hs=m.home_score??m.score?.home??"-",as=m.away_score??m.score?.away??"-";
-   const min=m.minute??m.elapsed??"",liga=m.league||m.competition||"Competición";
-   return `<div class="live-card"><div class="live-top"><span>${escapar(liga)}</span><span class="live-status">● ${escapar(m.status||"EN VIVO")} ${min!==""?escapar(min)+"’":""}</span></div><div class="live-score"><span>${escapar(hn)}</span><span class="score-now">${escapar(hs)} - ${escapar(as)}</span><span>${escapar(an)}</span></div></div>`;
-  }).join("");
-  estado.textContent=matches.length+" partido(s) en vivo";
-  document.getElementById("horaLive").textContent="Última consulta: "+new Date().toLocaleTimeString("es-CO");
- }catch(e){out.innerHTML=`<div class="error">${escapar(e.message)}</div>`;estado.textContent="Error de conexión";}
- finally{if(forzar){btn.disabled=false;btn.textContent="↻ ACTUALIZAR AHORA";}}
-}
-
-function agregarSeleccion(){
- contadorSeleccion++;
- const d=document.createElement("div");
- d.innerHTML=`<label>Selección ${contadorSeleccion} — cuota</label><input class="cuota-combi" type="number" min="1.01" step="0.01" placeholder="Ej. 1.80">`;
- document.getElementById("selecciones").appendChild(d);
-}
-function calcularCombinada(){
- const inputs=[...document.querySelectorAll(".cuota-combi")],cuotas=inputs.map(x=>numero(x.value));
- if(cuotas.some(x=>x===null||x<=1)){
-  document.getElementById("resultadoCombinada").innerHTML='<div class="error">Completa todas las cuotas con valores mayores que 1.00.</div>';return;
- }
- const total=cuotas.reduce((a,b)=>a*b,1),prob=cuotas.reduce((a,b)=>a*(1/b),1)*100;
- document.getElementById("resultadoCombinada").innerHTML=`<div class="divider"></div><div class="stat-grid"><div class="stat"><small>Cuota combinada</small><strong>${total.toFixed(2)}</strong></div><div class="stat"><small>Probabilidad implícita conjunta</small><strong>${prob.toFixed(2)}%</strong></div></div><p class="note">Cálculo matemático basado en las cuotas introducidas; no representa una garantía ni una probabilidad real ajustada.</p>`;
-}
-
-async function comprobarServidor(){
- const out=document.getElementById("estadoAjustes");out.textContent="Comprobando...";
- try{
-  const r=await fetch(API+"/api/health"),d=await r.json();
-  if(!r.ok)throw new Error("El servidor respondió con error.");
-  out.innerHTML=`<span style="color:var(--green)">● Servidor conectado</span><br>Versión: ${escapar(d.version||d.app_version||"No informada")}<br>Respuesta correcta.`;
- }catch(e){out.innerHTML=`<span style="color:var(--red)">● Error de conexión</span><br>${escapar(e.message)}`;}
-}
-
-document.getElementById("liga").addEventListener("change",e=>{
- document.getElementById("ligaProximos").value=e.target.value;
- cargarEquipos(e.target.value);
-});
-document.getElementById("ligaProximos").addEventListener("change",e=>{
- document.getElementById("liga").value=e.target.value;
- cargarEquipos(e.target.value);
-});
+let ligasPrincipalesCache=null,solicitudLigasCompartida=null;
+function normalizarLiga(v){return String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();}
+function esCompeticionPrincipal(l){const p=normalizarLiga(l.country),n=normalizarLiga(l.name);if(/champions league|uefa champions|europa league|uefa europa|copa libertadores|libertadores|copa sudamericana|sudamericana/.test(n))return true;const rs=[{p:/england|inglaterra|united kingdom/,l:/premier league/},{p:/spain|espana/,l:/laliga|la liga/},{p:/italy|italia/,l:/serie a/},{p:/germany|alemania/,l:/bundesliga/},{p:/france|francia/,l:/ligue 1/},{p:/portugal/,l:/primeira liga|liga portugal/},{p:/netherlands|paises bajos|holanda/,l:/eredivisie/},{p:/colombia/,l:/liga betplay|primera a|categoria primera a/},{p:/brazil|brasil/,l:/serie a|brasileirao/},{p:/argentina/,l:/liga profesional|primera division/},{p:/mexico/,l:/liga mx/},{p:/united states|usa|estados unidos/,l:/major league soccer|(^| )mls( |$)/}];return rs.some(x=>x.p.test(p)&&x.l.test(n));}
+async function obtenerLigasPrincipales(){if(ligasPrincipalesCache)return ligasPrincipalesCache;if(!solicitudLigasCompartida){solicitudLigasCompartida=(async()=>{const r=await fetchConTiempo(API+"/api/leagues",{},25000),d=await leerJSON(r,"No se pudo leer la lista de ligas.");if(!Array.isArray(d.leagues))throw new Error("El servidor no devolvió una lista válida de competiciones.");const f=d.leagues.filter(l=>l&&l.id&&l.name&&esCompeticionPrincipal(l));if(!f.length)throw new Error("No se reconocieron las ligas principales recibidas de SportAPI.");ligasPrincipalesCache=f;return f;})().catch(e=>{solicitudLigasCompartida=null;throw e;});}return solicitudLigasCompartida;}
+function llenarSelectorLigas(s,ls){if(!s)return;s.innerHTML='<option value="">Selecciona país y liga</option>';ls.forEach(l=>{const o=document.createElement("option");o.value=l.id;o.textContent=(l.country||"Internacional")+" — "+l.name;s.appendChild(o);});s.disabled=false;}
+async function cargarLigasJugadores(){const s=document.getElementById("ligaJugadores");if(!s)return;s.disabled=true;try{llenarSelectorLigas(s,await obtenerLigasPrincipales());}catch(e){s.innerHTML='<option value="">Error cargando ligas</option>';document.getElementById("jugadoresInfo").innerHTML='<div class="error">'+escapar(e.message)+'</div>';}finally{s.disabled=false;}}
+async function cargarEquiposJugadores(id){const s=document.getElementById("equipoJugadores"),info=document.getElementById("jugadoresInfo"),b=document.getElementById("btnJugadores");s.disabled=true;b.disabled=true;s.innerHTML='<option value="">Cargando equipos...</option>';info.textContent="Consultando equipos de la competición...";if(!id){s.innerHTML='<option value="">Primero selecciona una liga</option>';info.textContent="Selecciona una competición y un equipo.";return;}try{const r=await fetchConTiempo(API+"/api/leagues/"+encodeURIComponent(id)+"/teams",{},25000),d=await leerJSON(r);if(!Array.isArray(d.teams))throw new Error("El servidor no devolvió equipos.");registrarEscudos(d.teams);const equipos=d.teams.filter(t=>t&&t.name);s.innerHTML='<option value="">Selecciona un equipo</option>';equipos.forEach(t=>{const o=document.createElement("option");o.value=t.name;o.textContent=t.name;s.appendChild(o);});s.disabled=equipos.length===0;info.textContent=equipos.length?equipos.length+" equipos disponibles. Selecciona uno para consultar sus rematadores.":"No se encontraron equipos."; }catch(e){s.innerHTML='<option value="">Error cargando equipos</option>';info.innerHTML='<div class="error">'+escapar(e.message)+'</div>';}finally{b.disabled=!(s.options.length>1&&s.value);}}
+async function consultarJugadores(){const s=document.getElementById("equipoJugadores"),b=document.getElementById("btnJugadores"),info=document.getElementById("jugadoresInfo"),n=s.value;if(!n){info.innerHTML='<div class="warning">Selecciona un equipo antes de consultar.</div>';return;}b.disabled=true;b.textContent="⏳ CONSULTANDO REMATADORES...";info.innerHTML='<p class="note">Buscando estadísticas de remates de '+escapar(n)+'...</p>';try{info.innerHTML=bloqueRematadores(n,await obtenerRematadores(n));}catch(e){info.innerHTML='<div class="error"><b>No se pudieron cargar los rematadores.</b><br>'+escapar(e.message)+'</div>';}finally{b.disabled=!s.value;b.textContent="🎯 CONSULTAR REMATADORES";}}
+function irPagina(n){document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));const p=document.getElementById("page-"+n);if(p)p.classList.add("active");document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===n));window.scrollTo({top:0,behavior:"smooth"});if(n==="envivo")cargarEnVivo();}
+function formatoFechaPartido(p){const f=String(p.datetime||p.date||""),a=f.split(" "),z=(a[0]||"").split("-");let bonita=a[0]||"Fecha pendiente";if(z.length===3)bonita=z[2]+"/"+z[1]+"/"+z[0];return a[1]?bonita+" · "+a[1].slice(0,5):bonita;}
+async function cargarLigas(){const ss=[document.getElementById("liga"),document.getElementById("ligaProximos")],e=document.getElementById("estadoLigas");try{const ls=await obtenerLigasPrincipales();ss.forEach(s=>llenarSelectorLigas(s,ls));e.textContent="Competiciones principales: "+ls.length;document.getElementById("resumenLigas").textContent=ls.length+" competiciones principales disponibles.";document.getElementById("estadoProximos").textContent=ls.length+" competiciones principales disponibles.";}catch(x){ss.forEach(s=>{if(s)s.innerHTML='<option value="">Error cargando ligas</option>';});e.textContent=x.message;document.getElementById("estadoProximos").textContent=x.message;}}
+async function cargarClasificacion(){const id=document.getElementById("ligaProximos").value,b=document.getElementById("btnClasificacion"),out=document.getElementById("resultadoClasificacion");if(!id){out.innerHTML='<div class="error">Primero selecciona una liga.</div>';return;}b.disabled=true;b.textContent="⏳ CARGANDO...";out.innerHTML='<p class="note">Consultando clasificación...</p>';try{const r=await fetchConTiempo(API+"/api/leagues/"+encodeURIComponent(id)+"/standings",{},25000),d=await leerJSON(r);if(!Array.isArray(d.data)||!d.data.length)throw new Error("Esta competición no tiene clasificación disponible.");const filas=d.data.map(x=>{const t=x.team||{},f=Array.isArray(x.form)?x.form:[],fh=f.map(p=>{const z=String(p.result||"").toUpperCase();return ["W","D","L"].includes(z)?`<span class="${z}">${z}</span>`:"";}).join("");return `<tr><td>${escapar(x.position)}</td><td class="equipo">${escapar(t.name||"Equipo")}</td><td>${escapar(x.played)}</td><td>${escapar(x.won)}</td><td>${escapar(x.draw)}</td><td>${escapar(x.lost)}</td><td>${escapar(x.goals_for)}</td><td>${escapar(x.goals_against)}</td><td>${escapar(x.goal_difference)}</td><td class="puntos">${escapar(x.points)}</td><td><div class="forma">${fh||"—"}</div></td></tr>`;}).join("");out.innerHTML=`<div class="match-title">${escapar(d.league?.name||"Clasificación")}</div><div class="match-sub">Temporada ${escapar(d.season||"actual")} · ${d.data.length} equipos</div><div class="tabla-contenedor"><table class="tabla-clasificacion"><thead><tr><th>POS</th><th>EQUIPO</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>PTS</th><th>FORMA</th></tr></thead><tbody>${filas}</tbody></table></div>`;}catch(e){out.innerHTML=`<div class="error">${escapar(e.message)}</div>`;}finally{b.disabled=false;b.textContent="🏆 ACTUALIZAR CLASIFICACIÓN";}}
+async function cargarEquipos(id){const l=document.getElementById("local"),v=document.getElementById("visitante"),p=document.getElementById("partido"),st=document.getElementById("estadoProximos");l.disabled=v.disabled=p.disabled=true;partidoSeleccionado=null;document.getElementById("btnClasificacion").disabled=!id;document.getElementById("escudoLocal").innerHTML=document.getElementById("escudoVisitante").innerHTML="";if(!id){l.innerHTML=v.innerHTML='<option value="">Selecciona una liga primero</option>';p.innerHTML='<option value="">Selecciona una liga primero</option>';partidosDisponibles=[];return;}st.textContent="Consultando equipos y próximos partidos...";try{const r=await fetchConTiempo(API+"/api/leagues/"+encodeURIComponent(id)+"/teams",{},25000),d=await leerJSON(r);if(!Array.isArray(d.teams))throw new Error("El servidor no devolvió equipos.");registrarEscudos(d.teams);[l,v].forEach(s=>{s.innerHTML='<option value="">Selecciona un equipo</option>';d.teams.filter(t=>t&&t.name).forEach(t=>{const o=document.createElement("option");o.value=t.name;o.textContent=t.name;s.appendChild(o);});s.disabled=false;});partidosDisponibles=Array.isArray(d.upcoming_fixtures)?d.upcoming_fixtures:[];p.innerHTML='<option value="">Selecciona un próximo partido</option>';partidosDisponibles.forEach((x,i)=>{if(!x.home_team||!x.away_team)return;const o=document.createElement("option");o.value=i;o.textContent=formatoFechaPartido(x)+" | "+x.home_team+" vs "+x.away_team;p.appendChild(o);});p.disabled=!partidosDisponibles.length;st.textContent=(d.total??d.teams.length)+" equipos disponibles. Próximos partidos: "+partidosDisponibles.length+".";}catch(e){st.textContent=e.message;l.innerHTML=v.innerHTML='<option value="">Error cargando equipos</option>';p.innerHTML='<option value="">No disponibles</option>';}}
+function seleccionarPartido(){const v=document.getElementById("partido").value;partidoSeleccionado=v===""?null:partidosDisponibles[Number(v)];const det=document.getElementById("detalleProximo");if(partidoSeleccionado){document.getElementById("local").value=partidoSeleccionado.home_team;document.getElementById("visitante").value=partidoSeleccionado.away_team;actualizarEscudosAnalizador();det.innerHTML=`<p>Seleccionado: ${escapar(partidoSeleccionado.home_team)} vs ${escapar(partidoSeleccionado.away_team)} · ${escapar(formatoFechaPartido(partidoSeleccionado))}</p>${bloqueEscudosPartido(partidoSeleccionado.home_team,partidoSeleccionado.away_team)}`;}else det.textContent="";}
+function usarPartidoSeleccionado(){if(!partidoSeleccionado){alert("Selecciona primero un partido.");return;}irPagina("analizador");}
+async function obtenerEquipo(n){const r=await fetchConTiempo(API+"/api/team/"+encodeURIComponent(crearSlug(n))+"/averages12",{},30000),d=await leerJSON(r,"Respuesta inválida al consultar "+n+".");if(!d.averages||numero(d.averages.goals_for)===null||numero(d.averages.goals_against)===null)throw new Error("Faltan promedios de goles para "+n+".");return d;}
+async function obtenerRematadores(n){const r=await fetchConTiempo(API+"/api/team/"+encodeURIComponent(crearSlug(n))+"/shooters?limit=10",{},30000),d=await leerJSON(r,"Respuesta inválida al consultar rematadores.");if(d.success===false)throw new Error(d.detail||"No se pudieron consultar jugadores de "+n);let js=[];for(const c of [d.players,d.ranking,d.shooters,d.data,d.top_players,d.results]){if(Array.isArray(c)){js=c;break;}if(c&&typeof c==="object"){for(const k of ["players","ranking","shooters","results"])if(Array.isArray(c[k])){js=c[k];break;}if(js.length)break;}}if(!js.length&&Array.isArray(d))js=d;js=js.filter(x=>x&&typeof x==="object").sort((a,b)=>(numero(b.shots_per_match)||0)-(numero(a.shots_per_match)||0));return{team:d.team||n,players:js};}
+function probabilidadRemates(ps,campo,linea){const vs=ps.map(p=>numero(p?.[campo])).filter(v=>v!==null);if(!vs.length)return null;return{porcentaje:vs.filter(v=>v>linea).length/vs.length*100,muestra:vs.length,devolucion:linea===2?vs.filter(v=>v===2).length/vs.length*100:null};}
+function bloqueLineasRemates(ps,campo,titulo){return `<div class="shooter-market"><div class="shooter-market-title">${titulo}</div><div class="shooter-lines">${[0.5,1.5,2,2.5].map(x=>{const d=probabilidadRemates(ps,campo,x);return d?`<div class="shooter-line"><span>Más de ${x.toFixed(1)}</span><b>${d.porcentaje.toFixed(1)}%</b><small>${x===2?d.devolucion.toFixed(0)+"% con exactamente 2 · ":""}Basado en ${d.muestra} partidos</small></div>`:`<div class="shooter-line"><span>Más de ${x.toFixed(1)}</span><b>Sin dato</b><small>SportAPI no entregó este registro</small></div>`;}).join("")}</div></div>`;}
+function bloqueRematadores(nombre,d){const js=d.players||[];if(!js.length)return `<h3>${escapar(nombre)}</h3><div class="warning">SportAPI no devolvió estadísticas individuales de remates para este equipo. El análisis general sigue disponible.</div>`;const max=Math.max(1,...js.map(j=>numero(j.shots_per_match)||0));const tarjetas=js.map((j,i)=>{const n=j.player||j.name||"Jugador",p=numero(j.shots_per_match),ar=numero(j.shots_on_target_per_match),an=p===null?0:Math.max(0,Math.min(100,p/max*100)),ps=Array.isArray(j.matches)?j.matches:[],tot=ps.some(x=>numero(x?.shots)!==null),on=ps.some(x=>numero(x?.shots_on_target)!==null);return `<div class="shooter-card"><div class="shooter-top"><div><div class="shooter-name">${i+1}. ${escapar(n)}${j.shirt_number!=null?" · #"+escapar(j.shirt_number):""}</div><div class="shooter-position">${escapar(j.position||"Posición no disponible")}</div></div><div class="shooter-average">${mostrar(p,2)}</div></div><div class="note">Promedio de REMATES TOTALES por partido</div><div class="shooter-bar"><div class="shooter-bar-fill" style="width:${an}%"></div></div><div class="shooter-details"><div>Prom. últimos 5<b>${mostrar(j.last_5_shots,2)}</b></div><div>Prom. últimos 10<b>${mostrar(j.last_10_shots,2)}</b></div><div>Prom. A PUERTA<b>${mostrar(ar,2)}</b></div></div>${tot?bloqueLineasRemates(ps,"shots","REMATES TOTALES"):'<div class="shooter-unavailable">Sin datos de remates totales por partido.</div>'}${on?bloqueLineasRemates(ps,"shots_on_target","REMATES A PUERTA (AL ARCO)"):'<div class="shooter-unavailable">Sin datos de remates al arco por partido.</div>'}</div>`;}).join("");const barras=js.map(j=>{const p=numero(j.shots_per_match),w=p===null?0:Math.max(0,Math.min(100,p/max*100));return `<div class="shooter-chart-row"><span>${escapar(j.player||j.name||"Jugador")}</span><div class="shooter-chart-track"><div class="shooter-chart-fill" style="width:${w}%"></div></div><b>${mostrar(p,1)}</b></div>`;}).join("");return `<h3>${escapar(nombre)}</h3><p class="note">Jugadores consultados: ${js.length}. Ordenados por promedio de remates totales. Porcentajes basados en partidos individuales disponibles; no son garantías.</p><div class="shooter-chart"><b>📊 PROMEDIO DE REMATES TOTALES POR PARTIDO</b>${barras}</div>${tarjetas}`;}
+function barra(n,v){const x=numero(v),w=x===null?0:Math.max(0,Math.min(100,x));return `<div class="prob-row"><div class="prob-head"><span>${escapar(n)}</span><strong>${x===null?"Sin dato":x.toFixed(1)+"%"}</strong></div><div class="bar"><div class="bar-fill" style="width:${w}%"></div></div></div>`;}
+function bloqueEquipo(n,a){return `<h3>${escapar(n)}</h3><div class="team-stats"><div>Goles a favor: <b>${mostrar(a.goals_for)}</b><br>Goles en contra: <b>${mostrar(a.goals_against)}</b><br>Tiros totales: <b>${mostrar(a.shots)}</b><br>Tiros a puerta: <b>${mostrar(a.shots_on_target)}</b><br>Tiros fuera: <b>${mostrar(a.shots_off_target)}</b></div><div>Faltas: <b>${mostrar(a.fouls)}</b><br>Amarillas: <b>${mostrar(a.yellow_cards)}</b><br>Rojas: <b>${mostrar(a.red_cards)}</b><br>Atajadas: <b>${mostrar(a.saves)}</b><br>Asistencias: <b>${mostrar(a.assists)}</b></div><div>Pases: <b>${mostrar(a.total_passes,0)}</b><br>Precisión: <b>${mostrar(a.pass_accuracy,2)}%</b></div><div>Entradas: <b>${mostrar(a.tackles)}</b><br>Efectividad: <b>${mostrar(a.tackle_success,2)}%</b></div></div>`;}
+function bloqueEstadisticasReales(d){const l=d.home||{},v=d.away||{},items=[["Remates",l.shots,v.shots],["Remates al arco",l.shots_on_target,v.shots_on_target],["Remates fuera",l.shots_off_target,v.shots_off_target],["Faltas",l.fouls,v.fouls],["Tarjetas amarillas",l.yellow_cards,v.yellow_cards],["Tarjetas rojas",l.red_cards,v.red_cards],["Pases",l.total_passes,v.total_passes],["Precisión de pases (%)",l.pass_accuracy,v.pass_accuracy],["Atajadas",l.saves,v.saves],["Entradas",l.tackles,v.tackles]];return `<h2 class="section-title">📡 ESTADÍSTICAS REALES DEL PARTIDO</h2><div class="stat-pair"><div><b>LOCAL</b></div><div><b>VISITANTE</b></div></div>${items.map(x=>`<div class="stat-pair"><div><small>${x[0]}</small><b>${mostrar(x[1],2)}</b></div><div><small>${x[0]}</small><b>${mostrar(x[2],2)}</b></div></div>`).join("")}`;}
+async function analizar(){const b=document.getElementById("btnAnalizar"),out=document.getElementById("resultado"),nl=document.getElementById("local").value.trim(),nv=document.getElementById("visitante").value.trim(),cl=numero(document.getElementById("cornL").value),cv=numero(document.getElementById("cornV").value);out.classList.add("show");if(!nl||!nv){out.innerHTML='<div class="error">Selecciona los dos equipos.</div>';return;}if(nl.toLowerCase()===nv.toLowerCase()){out.innerHTML='<div class="error">Selecciona dos equipos diferentes.</div>';return;}if(cl===null||cv===null||cl<0||cv<0){out.innerHTML='<div class="error">Introduce valores válidos para los córners.</div>';return;}b.disabled=true;b.textContent="⏳ CONSULTANDO SPORTAPI...";out.innerHTML='<p class="note">Buscando promedios y remates individuales...</p>';try{const [el,ev]=await Promise.all([obtenerEquipo(nl),obtenerEquipo(nv)]),aL=el.averages,aV=ev.averages;let remHTML="";try{const [rl,rv]=await Promise.all([obtenerRematadores(nl),obtenerRematadores(nv)]);remHTML=`<div class="divider"></div><h2 class="section-title">🎯 REMATES POR JUGADOR · TOTALES Y A PUERTA</h2>${bloqueRematadores(nl,rl)}<div class="divider"></div>${bloqueRematadores(nv,rv)}`;document.getElementById("jugadoresInfo").innerHTML=remHTML;}catch(e){remHTML=`<div class="warning">No se pudieron consultar estadísticas individuales: ${escapar(e.message)}</div>`;document.getElementById("jugadoresInfo").textContent="No hay ranking disponible para esta consulta.";}
+let reales="";if(partidoSeleccionado?.id){try{const rs=await fetchConTiempo(API+"/api/fixture/"+encodeURIComponent(partidoSeleccionado.id)+"/stats",{},25000),ds=await leerJSON(rs);reales=ds.available&&ds.data?bloqueEstadisticasReales(ds.data):'<div class="warning">Las estadísticas reales de este encuentro todavía no están disponibles.</div>';}catch{reales='<div class="warning">No se pudieron consultar estadísticas específicas del encuentro.</div>';}}
+const payload={home_team:nl,away_team:nv,home_scored:aL.goals_for,home_conceded:aL.goals_against,away_scored:aV.goals_for,away_conceded:aV.goals_against,home_goals_avg:aL.goals_for,away_goals_avg:aV.goals_for,home_corners_avg:cl,away_corners_avg:cv,home_cards_avg:aL.yellow_cards??0,away_cards_avg:aV.yellow_cards??0,home_shots_on_target_avg:aL.shots_on_target??0,away_shots_on_target_avg:aV.shots_on_target??0,home_fouls_avg:aL.fouls??0,away_fouls_avg:aV.fouls??0,home_yellow_cards_avg:aL.yellow_cards??0,away_yellow_cards_avg:aV.yellow_cards??0};
+const r=await fetchConTiempo(API+"/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)},35000),d=await leerJSON(r,"El servidor devolvió una respuesta inválida al analizar.");const eg=d.expected_goals||{},p=d.probabilities||{},c=d.corners||{},ca=d.cards||{},s=d.shots_on_target||{},evv=d.ev||{},pct=x=>{const n=numero(x);return n===null?null:(n<=1?n*100:n);},stat=(t,v)=>`<div class="stat"><small>${escapar(t)}</small><strong>${escapar(v)}</strong></div>`;
+out.innerHTML=`<h2 class="section-title">🏆 RESULTADO DEL ANÁLISIS</h2><div class="match-title">${escapar(nl)} vs ${escapar(nv)}</div>${bloqueEscudosPartido(nl,nv)}<div class="match-sub">APUESTA PERFECTA PRO · ANÁLISIS AUTOMÁTICO</div><div class="divider"></div><h2 class="section-title">⚽ GOLES ESPERADOS</h2><div class="stat-grid">${stat("Goles esperados local",mostrar(eg.home,2))}${stat("Goles esperados visitante",mostrar(eg.away,2))}</div><div class="divider"></div><h2 class="section-title">🎯 MARCADOR MÁS PROBABLE</h2><div class="score">${escapar(d.predicted_score||"Sin dato")}</div><div class="divider"></div><h2 class="section-title">📊 PROBABILIDADES 1X2</h2>${barra("Victoria "+nl,pct(p.home_win))}${barra("Empate",pct(p.draw))}${barra("Victoria "+nv,pct(p.away_win))}<div class="divider"></div><h2 class="section-title">⚽ MERCADOS DE GOLES</h2>${barra("Más de 0.5 goles",pct(p.over_0_5))}${barra("Más de 1.5 goles",pct(p.over_1_5))}${barra("Más de 2.5 goles",pct(p.over_2_5))}${barra("Más de 3.5 goles",pct(p.over_3_5))}${barra("Ambos equipos marcan",pct(p.btts))}<div class="divider"></div><h2 class="section-title">📐 ESTADÍSTICAS PROYECTADAS</h2><div class="team-stats"><div><b>LOCAL</b><br>Córners: ${mostrar(c.home,2)}<br>Tarjetas: ${mostrar(ca.home,2)}<br>Tiros a puerta: ${mostrar(s.home,2)}</div><div><b>VISITANTE</b><br>Córners: ${mostrar(c.away,2)}<br>Tarjetas: ${mostrar(ca.away,2)}<br>Tiros a puerta: ${mostrar(s.away,2)}</div></div><div class="stat-grid">${stat("Córners totales",mostrar(c.total,2))}${stat("Tarjetas totales",mostrar(ca.total,2))}${stat("Tiros a puerta totales",mostrar(s.total,2))}</div><div class="divider"></div><h2 class="section-title">💰 ANÁLISIS DE VALOR (EV)</h2><div class="stat-grid">${stat("EV Más de 2.5",mostrar(evv.over_2_5,3))}${stat("EV Ambos marcan",mostrar(evv.btts,3))}</div><div class="divider"></div><h2 class="section-title">📚 PROMEDIOS DE LOS ÚLTIMOS 12 PARTIDOS</h2>${bloqueEquipo(nl,aL)}<div class="divider"></div>${bloqueEquipo(nv,aV)}${remHTML}<div class="divider"></div>${reales}<div class="divider"></div><div class="warning">${escapar(d.note||"Las probabilidades son estimaciones estadísticas y no garantizan resultados.")}</div>`;ultimoAnalisisHTML=out.innerHTML;
+}catch(e){out.innerHTML=`<div class="error"><b>⚠️ ERROR EN EL ANÁLISIS</b><br><br>${escapar(e.message)}</div>`;}finally{b.disabled=false;b.textContent="📊 ANALIZAR PARTIDO AUTOMÁTICAMENTE";}}
+async function cargarEnVivo(forzar=false){const out=document.getElementById("listaLive"),estado=document.getElementById("estadoLive"),btn=document.getElementById("btnLive");if(!out)return;if(forzar){btn.disabled=true;btn.textContent="CONSULTANDO...";}estado.textContent="Consultando SportAPI...";try{const r=await fetchConTiempo(API+"/api/live"+(forzar?"?refresh=1":""),{},25000),d=await leerJSON(r);if(d.success===false)throw new Error(d.detail||"No se pudieron consultar los partidos en vivo.");const ms=Array.isArray(d.matches)?d.matches:[];if(!ms.length)out.innerHTML='<div class="warning">⚽ No hay partidos en vivo disponibles en este momento. La pantalla volverá a consultar automáticamente.</div>';else out.innerHTML=ms.map(m=>{const hn=m.home_team||m.home?.name||"Local",an=m.away_team||m.away?.name||"Visitante",hs=m.home_score??m.score?.home??"-",as=m.away_score??m.score?.away??"-",min=m.minute??m.elapsed??"",liga=m.league||m.competition||"Competición";return `<div class="live-card"><div class="live-top"><span>${escapar(liga)}</span><span class="live-status">● ${escapar(m.status||"EN VIVO")} ${min!==""?escapar(min)+"’":""}</span></div><div class="live-score"><span>${escapar(hn)}</span><span class="score-now">${escapar(hs)} - ${escapar(as)}</span><span>${escapar(an)}</span></div></div>`;}).join("");estado.textContent=ms.length+" partido(s) en vivo";document.getElementById("horaLive").textContent="Última consulta: "+new Date().toLocaleTimeString("es-CO");}catch(e){out.innerHTML=`<div class="error">${escapar(e.message)}</div>`;estado.textContent="Error de conexión";}finally{if(forzar){btn.disabled=false;btn.textContent="↻ ACTUALIZAR AHORA";}}}
+function agregarSeleccion(){contadorSeleccion++;const d=document.createElement("div");d.innerHTML=`<label>Selección ${contadorSeleccion} — cuota</label><input class="cuota-combi" type="number" min="1.01" step="0.01" placeholder="Ej. 1.80">`;document.getElementById("selecciones").appendChild(d);}
+function calcularCombinada(){const cs=[...document.querySelectorAll(".cuota-combi")].map(x=>numero(x.value));if(cs.some(x=>x===null||x<=1)){document.getElementById("resultadoCombinada").innerHTML='<div class="error">Completa todas las cuotas con valores mayores que 1.00.</div>';return;}const total=cs.reduce((a,b)=>a*b,1),prob=cs.reduce((a,b)=>a*(1/b),1)*100;document.getElementById("resultadoCombinada").innerHTML=`<div class="divider"></div><div class="stat-grid"><div class="stat"><small>Cuota combinada</small><strong>${total.toFixed(2)}</strong></div><div class="stat"><small>Probabilidad implícita conjunta</small><strong>${prob.toFixed(2)}%</strong></div></div><p class="note">Cálculo basado en las cuotas introducidas; no representa una garantía ni una probabilidad real ajustada.</p>`;}
+async function comprobarServidor(){const o=document.getElementById("estadoAjustes");o.textContent="Comprobando...";try{const r=await fetchConTiempo(API+"/api/health",{},15000),d=await leerJSON(r);o.innerHTML=`<span style="color:var(--green)">● Servidor conectado</span><br>Versión: ${escapar(d.version||d.app_version||"No informada")}<br>Respuesta correcta.`;document.getElementById("apiStatus").textContent="● SERVIDOR CONECTADO";}catch(e){o.innerHTML=`<span style="color:var(--red)">● Error de conexión</span><br>${escapar(e.message)}`;document.getElementById("apiStatus").textContent="● REVISAR CONEXIÓN";}}
+document.getElementById("liga").addEventListener("change",e=>{document.getElementById("ligaProximos").value=e.target.value;cargarEquipos(e.target.value);});
+document.getElementById("ligaProximos").addEventListener("change",e=>{document.getElementById("liga").value=e.target.value;cargarEquipos(e.target.value);});
 document.getElementById("partido").addEventListener("change",seleccionarPartido);
-document.getElementById("local").addEventListener("change",()=>{
- if(partidoSeleccionado&&document.getElementById("local").value!==partidoSeleccionado.home_team){
-  partidoSeleccionado=null;document.getElementById("partido").value="";
- }
- actualizarEscudosAnalizador();
-});
-document.getElementById("visitante").addEventListener("change",()=>{
- if(partidoSeleccionado&&document.getElementById("visitante").value!==partidoSeleccionado.away_team){
-  partidoSeleccionado=null;document.getElementById("partido").value="";
- }
- actualizarEscudosAnalizador();
-});
+document.getElementById("local").addEventListener("change",()=>{if(partidoSeleccionado&&document.getElementById("local").value!==partidoSeleccionado.home_team){partidoSeleccionado=null;document.getElementById("partido").value="";}actualizarEscudosAnalizador();});
+document.getElementById("visitante").addEventListener("change",()=>{if(partidoSeleccionado&&document.getElementById("visitante").value!==partidoSeleccionado.away_team){partidoSeleccionado=null;document.getElementById("partido").value="";}actualizarEscudosAnalizador();});
 document.getElementById("ligaJugadores").addEventListener("change",e=>cargarEquiposJugadores(e.target.value));
-
-document.addEventListener("DOMContentLoaded",()=>{
- cargarLigas();
- cargarLigasJugadores();
- cargarEnVivo();
- comprobarServidor();
- if(liveTimer)clearInterval(liveTimer);
- liveTimer=setInterval(()=>{
-  if(document.getElementById("page-envivo").classList.contains("active"))cargarEnVivo();
- },60000);
-});
+document.getElementById("equipoJugadores").addEventListener("change",e=>{document.getElementById("btnJugadores").disabled=!e.target.value;});
+document.addEventListener("DOMContentLoaded",()=>{cargarEstadoAuth();cargarLigas();cargarLigasJugadores();cargarEnVivo();comprobarServidor();if(liveTimer)clearInterval(liveTimer);liveTimer=setInterval(()=>{if(document.getElementById("page-envivo").classList.contains("active"))cargarEnVivo();},60000);});
 </script>
 </body>
 </html>
