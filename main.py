@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.5.2"
+APP_VERSION = "0.6.0"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -261,6 +261,20 @@ def get_current_user(request: Request):
 def is_admin_user(user):
     """Reconoce la cuenta administradora por su correo verificado en sesión."""
     return normalize_email(user.get("email", "")) == ADMIN_EMAIL
+
+
+def has_premium_access(user):
+    """El administrador conserva acceso total; los demás requieren plan premium."""
+    return is_admin_user(user) or str(user.get("plan", "free")).lower() == "premium"
+
+
+def require_premium_user(user=Depends(get_current_user)):
+    if not has_premium_access(user):
+        raise HTTPException(
+            status_code=403,
+            detail="Esta función es exclusiva del plan PREMIUM. Actualiza tu plan para desbloquearla."
+        )
+    return user
 
 
 def public_user(user):
@@ -789,7 +803,7 @@ def test_sportapi():
 # --------------------------------------------------
 
 @app.get("/api/fixture/{fixture_id}/stats")
-def fixture_stats(fixture_id: int):
+def fixture_stats(fixture_id: int, user=Depends(require_premium_user)):
     if fixture_id <= 0:
         raise HTTPException(status_code=400, detail="ID de partido no válido.")
     result = consultar_sportapi(f"/fixtures/{fixture_id}/stats", cache_seconds=86400)
@@ -799,7 +813,7 @@ def fixture_stats(fixture_id: int):
 
 
 @app.get("/api/fixture/{fixture_id}/events")
-def fixture_events(fixture_id: int):
+def fixture_events(fixture_id: int, user=Depends(require_premium_user)):
     if fixture_id <= 0:
         raise HTTPException(status_code=400, detail="ID de partido no válido.")
     result = consultar_sportapi(f"/fixtures/{fixture_id}/events", cache_seconds=86400)
@@ -813,10 +827,36 @@ def fixture_events(fixture_id: int):
 # --------------------------------------------------
 
 @app.get("/api/team/{slug}/averages12")
-def team_averages12(slug: str):
+def team_averages12(slug: str, user=Depends(get_current_user)):
     slug = equipo_slug_valido(slug)
     resultado = obtener_ultimos_partidos(slug)
     ultimos = resultado["matches"]
+    premium_access = has_premium_access(user)
+    if not premium_access:
+        # FREE recibe únicamente los promedios de goles; no consultamos estadísticas
+        # avanzadas de SportAPI para evitar consumo innecesario de consultas.
+        cantidad = len(ultimos)
+        goles_favor = goles_contra = 0.0
+        for partido in ultimos:
+            local = str(partido.get("home_slug", "")).lower() == slug
+            visitante = str(partido.get("away_slug", "")).lower() == slug
+            if local:
+                goles_favor += float(partido["home_score"])
+                goles_contra += float(partido["away_score"])
+            elif visitante:
+                goles_favor += float(partido["away_score"])
+                goles_contra += float(partido["home_score"])
+        return {
+            "team": resultado["team"], "matches_found": cantidad,
+            "requested_matches": 12, "premium_access": False,
+            "stats_matches_found": 0, "events_matches_found": 0,
+            "averages": {
+                "goals_for": round(goles_favor / cantidad, 2),
+                "goals_against": round(goles_contra / cantidad, 2)
+            },
+            "corners": None,
+            "message": "Análisis básico FREE calculado con los últimos partidos terminados disponibles."
+        }
     campos = ["shots", "shots_on_target", "shots_off_target", "fouls", "total_passes",
               "pass_accuracy", "tackles", "tackle_success", "saves", "yellow_cards"]
     totales = {campo: 0 for campo in campos}
@@ -886,6 +926,7 @@ def team_averages12(slug: str):
         promedios[campo] = round(totales[campo] / cantidades[campo], 2) if cantidades[campo] > 0 else None
     return {
         "team": resultado["team"], "matches_found": cantidad, "requested_matches": 12,
+        "premium_access": premium_access,
         "stats_matches_found": partidos_con_estadisticas, "events_matches_found": partidos_con_eventos,
         "averages": promedios, "corners": None,
         "message": f"Promedios calculados con los últimos {cantidad} partidos terminados disponibles. Las estadísticas se promedian sobre los encuentros que tienen datos disponibles."
@@ -897,7 +938,7 @@ def team_averages12(slug: str):
 # --------------------------------------------------
 
 @app.get("/api/team/{slug}/shooters")
-def analizar_remates_jugadores(slug: str, limit: int = 10):
+def analizar_remates_jugadores(slug: str, limit: int = 10, user=Depends(require_premium_user)):
     slug = equipo_slug_valido(slug)
     if limit < 1 or limit > 15:
         raise HTTPException(status_code=400, detail="El límite debe estar entre 1 y 15.")
@@ -1007,7 +1048,8 @@ def analyze(data: MatchInput, user=Depends(get_current_user)):
     home_fouls, away_fouls = data.home_fouls_avg, data.away_fouls_avg
     fouls_total = home_fouls + away_fouls if home_fouls is not None and away_fouls is not None else None
 
-    return {
+    premium_access = has_premium_access(user)
+    response_data = {
         "home_team": home_name, "away_team": away_name,
         "expected_goals": {"home": round(lh, 2), "away": round(la, 2)},
         "probabilities": {
@@ -1033,6 +1075,16 @@ def analyze(data: MatchInput, user=Depends(get_current_user)):
         },
         "note": "Goles estimados con Poisson. Las faltas se muestran cuando hay promedios disponibles de SportAPI. Corners, tarjetas y tiros a puerta utilizan los valores recibidos."
     }
+    if not premium_access:
+        # El servidor no entrega métricas premium ni EV a cuentas FREE,
+        # aunque intenten enviar manualmente valores avanzados al endpoint.
+        for campo_premium in ("corners", "cards", "shots_on_target", "fouls", "ev"):
+            response_data.pop(campo_premium, None)
+        response_data["premium_locked"] = True
+        response_data["premium_message"] = "Las estadísticas avanzadas, remates por jugador y análisis EV son exclusivos de PREMIUM."
+    else:
+        response_data["premium_locked"] = False
+    return response_data
 
 
 # --------------------------------------------------
