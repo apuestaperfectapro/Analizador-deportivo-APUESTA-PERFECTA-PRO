@@ -881,33 +881,59 @@ def obtener_partidos_en_vivo():
 
 @app.get("/api/fixtures/date/{fecha}")
 def obtener_partidos_por_fecha(fecha: str):
+    """Devuelve solo partidos cuya fecha y hora corresponden al día elegido en Colombia."""
     try:
-        fecha_validada = datetime.strptime(fecha, "%Y-%m-%d").date().isoformat()
+        fecha_local = datetime.strptime(fecha, "%Y-%m-%d").date()
     except ValueError:
         raise HTTPException(status_code=400, detail="Fecha no válida. Usa el formato AAAA-MM-DD.")
-    result = consultar_sportapi(f"/fixtures/date/{fecha_validada}", timeout=25, cache_seconds=180)
-    if not result.get("success"):
-        raise HTTPException(status_code=502, detail="SportAPI no pudo consultar los partidos de la fecha seleccionada.")
-    origen = result.get("data")
-    if isinstance(origen, dict):
-        partidos = origen.get("fixtures") or origen.get("matches") or origen.get("results") or []
-    elif isinstance(origen, list):
-        partidos = origen
-    else:
-        partidos = result.get("fixtures") or result.get("matches") or result.get("results") or []
-    normalizados = []
-    for partido in partidos:
-        item = normalizar_partido_fecha(partido)
-        if item:
-            # Evita mezclar encuentros de otras fechas si el proveedor devuelve datos adicionales.
-            raw_fecha = str(item.get("datetime") or "")
-            if raw_fecha[:10] == fecha_validada:
-                normalizados.append(item)
-    normalizados.sort(key=lambda x: (str(x.get("league_name") or ""), str(x.get("datetime") or "")))
-    return {"success": True, "date": fecha_validada, "timezone": "America/Bogota",
-            "total": len(normalizados), "matches": normalizados,
-            "message": "Partidos de la fecha consultados." if normalizados else "No hay partidos programados para esta fecha."}
 
+    # SportAPI entrega fechas en UTC. Un día colombiano puede incluir encuentros
+    # que el proveedor agrupa en la fecha UTC siguiente; por eso consultamos ambas.
+    fechas_consulta = (fecha_local.isoformat(), (fecha_local + timedelta(days=1)).isoformat())
+    reunidos = {}
+    for fecha_api in fechas_consulta:
+        result = consultar_sportapi(f"/fixtures/date/{fecha_api}", timeout=25, cache_seconds=90)
+        if not result.get("success"):
+            raise HTTPException(status_code=502, detail="SportAPI no pudo consultar los partidos de la fecha seleccionada.")
+        origen = result.get("data")
+        if isinstance(origen, dict):
+            partidos = origen.get("fixtures") or origen.get("matches") or origen.get("results") or []
+        elif isinstance(origen, list):
+            partidos = origen
+        else:
+            partidos = result.get("fixtures") or result.get("matches") or result.get("results") or []
+        for partido in partidos:
+            item = normalizar_partido_fecha(partido)
+            if not item:
+                continue
+            raw_fecha = str(item.get("datetime") or "").strip()
+            if not raw_fecha:
+                continue
+            dt = None
+            try:
+                # Una fecha sin hora ya representa el día de calendario del proveedor.
+                if len(raw_fecha) == 10 and raw_fecha[4] == "-" and raw_fecha[7] == "-":
+                    fecha_partido_local = datetime.strptime(raw_fecha, "%Y-%m-%d").date()
+                else:
+                    valor = raw_fecha.replace("Z", "+00:00")
+                    dt = datetime.fromisoformat(valor)
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=ZoneInfo("UTC"))
+                    fecha_partido_local = dt.astimezone(TIMEZONE).date()
+            except ValueError:
+                continue
+            if fecha_partido_local != fecha_local:
+                continue
+            item["datetime"] = dt.isoformat() if dt is not None else raw_fecha
+            item["date"] = item["datetime"]
+            clave = str(item.get("id") or (item.get("league_id"), item.get("home_team"), item.get("away_team"), item.get("datetime")))
+            reunidos[clave] = item
+
+    normalizados = list(reunidos.values())
+    normalizados.sort(key=lambda x: (str(x.get("league_name") or ""), str(x.get("datetime") or "")))
+    return {"success": True, "date": fecha_local.isoformat(), "timezone": "America/Bogota",
+            "total": len(normalizados), "matches": normalizados,
+            "message": "Partidos programados para la fecha seleccionada." if normalizados else "No hay partidos programados para esta fecha."}
 
 # --------------------------------------------------
 # ÚLTIMOS 12 PARTIDOS
