@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.1"
+APP_VERSION = "0.6.2"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -610,14 +610,10 @@ class MatchInput(BaseModel):
     home_conceded: float = Field(ge=0, le=10)
     away_scored: float = Field(ge=0, le=10)
     away_conceded: float = Field(ge=0, le=10)
-    home_corners: float = Field(default=5, ge=0, le=30)
-    away_corners: float = Field(default=5, ge=0, le=30)
     home_cards: float = Field(default=2, ge=0, le=15)
     away_cards: float = Field(default=2, ge=0, le=15)
     home_shots_on_target: float = Field(default=5, ge=0, le=30)
     away_shots_on_target: float = Field(default=4, ge=0, le=30)
-    home_corners_avg: float | None = Field(default=None, ge=0, le=30)
-    away_corners_avg: float | None = Field(default=None, ge=0, le=30)
     home_cards_avg: float | None = Field(default=None, ge=0, le=15)
     away_cards_avg: float | None = Field(default=None, ge=0, le=15)
     home_shots_on_target_avg: float | None = Field(default=None, ge=0, le=30)
@@ -993,7 +989,7 @@ def test_sportapi():
 def fixture_stats(fixture_id: int, user=Depends(require_premium_user)):
     if fixture_id <= 0:
         raise HTTPException(status_code=400, detail="ID de partido no válido.")
-    result = consultar_sportapi(f"/fixtures/{fixture_id}/stats", cache_seconds=86400)
+    result = consultar_sportapi(f"/fixtures/{fixture_id}/stats", cache_seconds=LIVE_CACHE_SECONDS)
     if not result.get("success"):
         raise HTTPException(status_code=404, detail="No hay estadísticas disponibles.")
     return result
@@ -1041,7 +1037,6 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
                 "goals_for": round(goles_favor / cantidad, 2),
                 "goals_against": round(goles_contra / cantidad, 2)
             },
-            "corners": None,
             "message": "Análisis básico FREE calculado con los últimos partidos terminados disponibles."
         }
     campos = ["shots", "shots_on_target", "shots_off_target", "fouls", "total_passes",
@@ -1115,7 +1110,7 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
         "team": resultado["team"], "matches_found": cantidad, "requested_matches": 12,
         "premium_access": premium_access,
         "stats_matches_found": partidos_con_estadisticas, "events_matches_found": partidos_con_eventos,
-        "averages": promedios, "corners": None,
+        "averages": promedios,
         "message": f"Promedios calculados con los últimos {cantidad} partidos terminados disponibles. Las estadísticas se promedian sobre los encuentros que tienen datos disponibles."
     }
 
@@ -1226,8 +1221,6 @@ def analyze(data: MatchInput, user=Depends(get_current_user)):
     def ev(prob, odds):
         return round((prob * odds - 1) * 100, 2) if odds else None
 
-    home_corners = data.home_corners_avg if data.home_corners_avg is not None else data.home_corners
-    away_corners = data.away_corners_avg if data.away_corners_avg is not None else data.away_corners
     home_cards = data.home_cards_avg if data.home_cards_avg is not None else data.home_cards
     away_cards = data.away_cards_avg if data.away_cards_avg is not None else data.away_cards
     home_shots = data.home_shots_on_target_avg if data.home_shots_on_target_avg is not None else data.home_shots_on_target
@@ -1245,7 +1238,6 @@ def analyze(data: MatchInput, user=Depends(get_current_user)):
             "over_1_5": round(over["1.5"] * 100, 1), "over_2_5": round(over["2.5"] * 100, 1),
             "over_3_5": round(over["3.5"] * 100, 1), "btts": round(btts * 100, 1)
         },
-        "corners": {"home": home_corners, "away": away_corners, "total": home_corners + away_corners},
         "cards": {"home": home_cards, "away": away_cards, "total": home_cards + away_cards},
         "shots_on_target": {"home": home_shots, "away": away_shots, "total": home_shots + away_shots},
         "fouls": {"home": home_fouls, "away": away_fouls, "total": fouls_total},
@@ -1260,12 +1252,12 @@ def analyze(data: MatchInput, user=Depends(get_current_user)):
             "date": datetime.now(TIMEZONE).date().isoformat(),
             "timezone": "America/Bogota"
         },
-        "note": "Goles estimados con Poisson. Las faltas se muestran cuando hay promedios disponibles de SportAPI. Corners, tarjetas y tiros a puerta utilizan los valores recibidos."
+        "note": "Goles estimados con Poisson. El análisis avanzado prioriza remates totales, tiros a puerta, faltas y tarjetas cuando SportAPI dispone de esos datos."
     }
     if not premium_access:
         # El servidor no entrega métricas premium ni EV a cuentas FREE,
         # aunque intenten enviar manualmente valores avanzados al endpoint.
-        for campo_premium in ("corners", "cards", "shots_on_target", "fouls", "ev"):
+        for campo_premium in ("cards", "shots_on_target", "fouls", "ev"):
             response_data.pop(campo_premium, None)
         response_data["premium_locked"] = True
         response_data["premium_message"] = "Las estadísticas avanzadas, remates por jugador y análisis EV son exclusivos de PREMIUM."
