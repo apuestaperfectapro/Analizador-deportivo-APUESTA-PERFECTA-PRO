@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.12"
+APP_VERSION = "0.6.13"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -1200,6 +1200,14 @@ def team_last12_venue(slug: str, venue: str):
 # --------------------------------------------------
 # INICIO, SALUD Y PRUEBAS
 # --------------------------------------------------
+
+@app.get("/google627ec248731bf4f9.html", include_in_schema=False)
+def google_site_verification():
+    verification_file = BASE / "static" / "google627ec248731bf4f9.html"
+    if not verification_file.is_file():
+        raise HTTPException(status_code=404, detail="Archivo de verificación no encontrado")
+    return FileResponse(verification_file, media_type="text/html")
+
 
 @app.get("/")
 def home():
