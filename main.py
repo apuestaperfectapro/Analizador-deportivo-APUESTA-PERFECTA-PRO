@@ -1404,6 +1404,15 @@ def analizar_remates_jugadores(slug: str, limit: int = 3, user=Depends(require_p
     slug = equipo_slug_valido(slug)
     if limit < 1 or limit > 3:
         raise HTTPException(status_code=400, detail="El límite PREMIUM de rematadores es de 3 jugadores para controlar el consumo de API.")
+
+    # Guarda el ranking completo durante 24 horas. Así, las siguientes
+    # visitas reutilizan un único resultado sin volver a consultar plantilla
+    # ni hacer tres lecturas individuales de estadísticas de jugadores.
+    ranking_cache_key = f"team_shooters:{slug}:{limit}"
+    ranking_cached = cache_get(ranking_cache_key, 86400)
+    if ranking_cached is not None:
+        return ranking_cached
+
     resultado = consultar_sportapi(f"/teams/slug/{slug}")
     if not resultado.get("success"):
         raise HTTPException(status_code=404, detail="No se encontró el equipo.")
@@ -1464,12 +1473,14 @@ def analizar_remates_jugadores(slug: str, limit: int = 3, user=Depends(require_p
                 raise error
             continue
     ranking.sort(key=lambda p: p["shots_per_match"], reverse=True)
-    return {
+    respuesta = {
         "success": True, "team": equipo.get("name", slug), "team_id": team_id,
         "players_consulted": jugadores_consultados, "players_with_shot_data": len(ranking),
         "ranking": ranking,
         "message": "Ranking de hasta 3 jugadores ordenado por promedio de remates por partido. Se utilizan los últimos 10 partidos disponibles por jugador. Los tiros al arco solo aparecen cuando SportAPI los proporciona."
     }
+    cache_set(ranking_cache_key, respuesta, 86400)
+    return respuesta
 
 
 # --------------------------------------------------
