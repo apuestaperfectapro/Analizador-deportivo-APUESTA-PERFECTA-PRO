@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.2"
+APP_VERSION = "0.6.3"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -897,10 +897,39 @@ def obtener_ultimos_partidos(slug: str):
 @app.get("/api/team/{slug}/last12")
 def team_last12(slug: str):
     resultado = obtener_ultimos_partidos(slug)
+    forma = []
+    victorias = empates = derrotas = goles_favor = goles_contra = 0
+    for partido in resultado["matches"]:
+        es_local = str(partido.get("home_slug", "")).lower() == slug.lower()
+        gf = partido.get("home_score") if es_local else partido.get("away_score")
+        gc = partido.get("away_score") if es_local else partido.get("home_score")
+        if gf is None or gc is None:
+            continue
+        gf, gc = int(gf), int(gc)
+        goles_favor += gf
+        goles_contra += gc
+        if gf > gc:
+            resultado_partido = "W"
+            victorias += 1
+        elif gf == gc:
+            resultado_partido = "D"
+            empates += 1
+        else:
+            resultado_partido = "L"
+            derrotas += 1
+        rival = partido.get("away_team") if es_local else partido.get("home_team")
+        fecha = partido.get("date") or partido.get("datetime") or ""
+        forma.append({"result": resultado_partido, "goals_for": gf, "goals_against": gc,
+                      "opponent": rival or "Rival", "date": fecha,
+                      "home_away": "Local" if es_local else "Visitante"})
+    muestra = len(forma) or 1
     return {
-        "team": resultado["team"], "matches_found": resultado["matches_found"],
-        "requested_matches": 12, "matches": resultado["matches"],
-        "message": "Últimos partidos terminados disponibles."
+        "team": resultado["team"], "matches_found": len(forma),
+        "requested_matches": 12, "matches": resultado["matches"], "form": forma,
+        "summary": {"wins": victorias, "draws": empates, "losses": derrotas,
+                    "goals_for_avg": round(goles_favor / muestra, 2),
+                    "goals_against_avg": round(goles_contra / muestra, 2)},
+        "message": "Forma y resultados calculados con los últimos partidos terminados disponibles."
     }
 
 
