@@ -20,12 +20,12 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.8"
+APP_VERSION = "0.6.9"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
 FREE_DAILY_LIMIT = 2
-PREMIUM_DAILY_LIMIT = 15
+PREMIUM_DAILY_LIMIT = 6
 PREMIUM_DURATION_DAYS = 30
 ADMIN_EMAIL = "alejandrocaar10@hotmail.com"
 REDIS_PREFIX = "apuesta-perfecta:v1:"
