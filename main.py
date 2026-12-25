@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.11"
+APP_VERSION = "0.6.12"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -1426,12 +1426,25 @@ def analizar_remates_jugadores(slug: str, limit: int = 3, user=Depends(require_p
         if not isinstance(jugador, dict):
             continue
         nombre = jugador.get("full_name") or jugador.get("name")
-        posicion = str(jugador.get("position", "")).lower()
-        if not nombre or "goalkeeper" in posicion or "portero" in posicion:
+        posicion = str(jugador.get("position", "")).strip().lower()
+        codigo_posicion = posicion.upper()
+        if not nombre or any(x in posicion for x in ("goalkeeper", "portero", "goal keeper")):
             continue
+        # Prioriza atacantes y extremos. Se siguen consultando como máximo
+        # tres jugadores, por lo que no aumenta el consumo de SportAPI.
+        if any(x in posicion for x in ("forward", "striker", "winger", "wing", "attacking", "second striker", "attacker")) or codigo_posicion in {"F", "FW", "ST", "CF", "LW", "RW", "AM", "AMF"}:
+            prioridad = 0
+        elif "midfield" in posicion or codigo_posicion in {"M", "MF", "CM", "DM", "LM", "RM"}:
+            prioridad = 1
+        elif "defend" in posicion or codigo_posicion in {"D", "DF", "CB", "LB", "RB", "LWB", "RWB"}:
+            prioridad = 2
+        else:
+            prioridad = 3
+        jugador = dict(jugador)
+        jugador["_shooting_priority"] = prioridad
         jugadores.append(jugador)
-        if len(jugadores) >= limit:
-            break
+    jugadores.sort(key=lambda jugador: jugador.get("_shooting_priority", 3))
+    jugadores = jugadores[:limit]
     ranking, jugadores_consultados = [], 0
     for jugador in jugadores:
         nombre, camiseta = jugador.get("full_name") or jugador.get("name"), jugador.get("jersey_number")
@@ -1477,7 +1490,7 @@ def analizar_remates_jugadores(slug: str, limit: int = 3, user=Depends(require_p
         "success": True, "team": equipo.get("name", slug), "team_id": team_id,
         "players_consulted": jugadores_consultados, "players_with_shot_data": len(ranking),
         "ranking": ranking,
-        "message": "Ranking de hasta 3 jugadores ordenado por promedio de remates por partido. Se utilizan los últimos 10 partidos disponibles por jugador. Los tiros al arco solo aparecen cuando SportAPI los proporciona."
+        "message": "Evaluación de hasta 3 jugadores priorizando posiciones ofensivas para controlar el consumo de API. Se utilizan los últimos 10 partidos disponibles por jugador. Los tiros al arco solo aparecen cuando SportAPI los proporciona; no representa un ranking completo de toda la plantilla."
     }
     cache_set(ranking_cache_key, respuesta, 86400)
     return respuesta
