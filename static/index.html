@@ -102,6 +102,12 @@ button:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #fff8,0 1px 0 #
 .home-tile{padding:16px}.page-heading{font-weight:900}
 @media(max-width:560px){.bottom-nav{justify-content:space-between}.nav-btn{flex:0 0 16.2%;min-width:58px;padding:7px 1px;font-size:9px}.nav-btn .ico{font-size:18px}.home-hero{padding:19px 15px}.card{border-radius:16px}}
 
+
+body.auth-required .bottom-nav{display:none!important}
+body.auth-required .page:not(#page-acceso){display:none!important}
+#page-acceso .auth-card{display:block!important}
+#page-acceso .telegram{background:linear-gradient(145deg,#248acb,#14649b);color:#fff;border:1px solid #79caff;box-shadow:0 4px 0 #0c4268,0 10px 20px #0008}
+
 </style>
 
 <style id="appp-visual-analytics-032">
@@ -137,43 +143,12 @@ button:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #fff8,0 1px 0 #
 <header><div class="logo"><img src="/static/apuesta-perfecta-logo(1).webp" alt="Escudo Apuesta Perfecta"></div><h1>APUESTA PERFECTA PRO</h1>
 <div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO · EDICIÓN BLACK & GOLD</div><div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div></header>
 
-
-
-
-<section class="page" id="page-inicio">
-<h2 class="page-heading">🏆 CENTRO DE ANÁLISIS</h2><div class="card home-hero"><div class="hero-kicker">BLACK & GOLD EDITION</div><h2 class="section-title">APUESTA PERFECTA PRO</h2><p class="note">Inteligencia deportiva, estadísticas y análisis de partidos en un solo lugar.</p><button class="hero-cta" onclick="irPagina('analizador')">📊 ABRIR ANALIZADOR DE PARTIDOS</button></div><div class="card"><h2 class="section-title">TUS HERRAMIENTAS</h2><p class="note">Selecciona una sección para comenzar tu análisis.</p>
-<div class="home-tile"><b>🎯 Jugadores</b><br><span class="note">Consulta los rematadores de cada equipo.</span></div><div class="home-tile"><b>🧩 Combinadas</b><br><span class="note">Calcula la cuota conjunta y la probabilidad estimada de tus selecciones.</span></div><button onclick="irPagina('analizador')">📊 ANALIZAR PARTIDOS DE LAS LIGAS</button><button onclick="irPagina('proximos')">📅 VER CALENDARIO DE PARTIDOS</button></div>
-<div class="card" style="display:none"><h2 class="section-title">🌎 COMPETICIONES DISPONIBLES</h2><p class="note">Selecciona una liga desde Próximos partidos para cargar sus equipos y encuentros.</p><div id="resumenLigas" class="muted">Cargando competiciones...</div></div></section>
-
-<section class="page" id="page-analizador"><h2 class="page-heading">📊 ANALIZADOR DE PARTIDOS</h2><div class="card"><h2 class="section-title">🌎 SELECCIÓN DE COMPETICIÓN</h2><label>País y liga</label><select id="liga"><option value="">Cargando ligas...</option></select><p class="note" id="estadoLigas">Conectando con SportAPI...</p><div class="divider"></div><h2 class="section-title">⚽ SELECCIÓN DEL PARTIDO</h2>
-<div class="team-grid"><div class="team-box"><div class="team-label">🏠 EQUIPO LOCAL</div><label>Seleccionar equipo</label><select id="local" disabled><option value="">Primero selecciona una liga</option></select><div id="escudoLocal" class="escudo-preview"></div></div><div class="team-box"><div class="team-label">✈️ EQUIPO VISITANTE</div><label>Seleccionar equipo</label><select id="visitante" disabled><option value="">Primero selecciona una liga</option></select><div id="escudoVisitante" class="escudo-preview"></div></div></div>
-<div class="divider"></div><p class="note">Las probabilidades se calculan automáticamente a partir de las estadísticas disponibles de SportAPI. No necesitas introducir cuotas.</p><div class="divider"></div><h2 class="section-title">🎯 MERCADOS DE REMATES</h2><p class="note">El análisis se concentra en remates totales, remates al arco, faltas y tarjetas. Las estadísticas se muestran cuando SportAPI dispone de datos.</p><button id="btnAnalizar" onclick="analizar()">📊 ANALIZAR PARTIDO AUTOMÁTICAMENTE</button></div><div class="card result" id="resultado"></div></section>
-
-<section class="page" id="page-jugadores"><h2 class="page-heading">🎯 REMATADORES</h2><div id="jugadoresPremiumLock" class="premium-lock premium-hidden"><div class="lock-title">🔒 FUNCIÓN PREMIUM</div>Gráfico de los jugadores con mayor promedio de remates.</div><div class="card" id="jugadoresPremiumContent"><h2 class="section-title">🌎 COMPETICIÓN</h2><select id="ligaJugadores"><option value="">Cargando ligas...</option></select><div class="divider"></div><h2 class="section-title">⚽ EQUIPO</h2><select id="equipoJugadores" disabled><option value="">Primero selecciona una liga</option></select><button id="btnJugadores" onclick="consultarJugadores()" disabled>📊 MOSTRAR GRÁFICO</button><div id="jugadoresInfo" class="note">Selecciona una competición y un equipo.</div></div></section>
-
-<section class="page" id="page-combinadas"><h2 class="page-heading">🧩 CONSTRUCTOR DE COMBINADAS</h2><div id="combinadasPremiumLock" class="premium-lock premium-hidden"><div class="lock-title">🔒 FUNCIÓN PREMIUM</div>Construye combinadas con probabilidades estadísticas automáticas. Disponible al activar PREMIUM.</div><div class="card" id="combinadasPremiumContent"><p class="note">Analiza primero un partido en la sección Analizador. Aquí podrás elegir mercados y la aplicación calculará la probabilidad conjunta usando los porcentajes de ese análisis. No necesitas introducir cuotas.</p><div id="estadoMercadosCombinada" class="warning">Todavía no hay mercados disponibles. Primero realiza un análisis de partido.</div><div id="selecciones"><label>Selección 1</label><select class="mercado-combi" disabled><option value="">Analiza un partido primero</option></select><label>Selección 2</label><select class="mercado-combi" disabled><option value="">Analiza un partido primero</option></select></div><button class="small-btn" onclick="agregarSeleccion()">＋ AGREGAR SELECCIÓN</button><button onclick="calcularCombinada()">CALCULAR PROBABILIDAD COMBINADA</button><div id="resultadoCombinada"></div><p class="note">La probabilidad conjunta es una estimación que supone independencia entre selecciones. Los mercados del mismo partido pueden estar relacionados, por lo que el resultado no es una garantía.</p></div></section>
-
-
-<section class="page active" id="page-proximos"><h2 class="page-heading">📅 CALENDARIO DE PARTIDOS</h2><div class="card" style="display:none"><div class="fixtures-head"><div><h2 class="section-title">🌎 LIGAS DISPONIBLES</h2><p class="note" id="estadoProximos">Cargando competiciones...</p></div><span class="fixtures-count" id="contadorLigas">—</span></div><div id="listaLigas" class="league-list"><p class="note">Consultando ligas disponibles...</p></div></div><div class="card" id="panelPartidosLiga"><div class="fixtures-head"><div><h2 class="section-title" id="tituloLigaPartidos">📅 PARTIDOS DEL DÍA</h2><p class="note" id="subtituloLigaPartidos">Selecciona una liga para consultar sus encuentros.</p></div></div><div class="calendar-wrap"><button class="calendar-arrow" type="button" onclick="moverCalendario(-7)" aria-label="Semana anterior">‹</button><div id="calendarioFechas" class="calendar-strip"></div><button class="calendar-arrow" type="button" onclick="moverCalendario(7)" aria-label="Semana siguiente">›</button></div><div id="partidosLiga" class="fixture-list"><p class="note">Primero selecciona una liga.</p></div><div id="detalleProximo" class="note"></div></div><div class="card match-detail-card" id="panelFichaPartido" style="display:none">
-  <div class="fixtures-head">
-    <div><h2 class="section-title">⚽ FICHA DEL PARTIDO</h2><p class="note" id="fichaSubtitulo">Análisis de los dos equipos</p></div>
-    <button class="small-btn" type="button" onclick="cerrarFichaPartido()">✕ CERRAR</button>
-  </div>
-  <div id="fichaMarcador" class="match-title"></div>
-  <div class="detail-tabs">
-    <button type="button" class="detail-tab active" data-tab="general" onclick="mostrarFichaTab('general')">📊 GENERAL</button>
-    <button type="button" class="detail-tab" data-tab="local" onclick="mostrarFichaTab('local')">🏠 LOCAL EN CASA</button>
-    <button type="button" class="detail-tab" data-tab="visitante" onclick="mostrarFichaTab('visitante')">✈️ VISITANTE FUERA</button>
-    <button type="button" class="detail-tab" data-tab="tabla" onclick="mostrarFichaTab('tabla')">🏆 CLASIFICACIÓN</button>
-  </div>
-  <div id="fichaGeneral" class="detail-pane"><p class="note">Consultando últimos 12 partidos generales...</p></div>
-  <div id="fichaLocal" class="detail-pane" style="display:none"><p class="note">Consultando últimos partidos en casa...</p></div>
-  <div id="fichaVisitante" class="detail-pane" style="display:none"><p class="note">Consultando últimos partidos fuera...</p></div>
-  <div id="fichaTabla" class="detail-pane" style="display:none"><p class="note">Consultando clasificación...</p></div>
+<section class="page active" id="page-acceso">
+<div class="card" style="text-align:center;margin-top:10px">
+  <h2 class="page-heading" style="margin-top:4px">BIENVENIDO A APUESTA PERFECTA PRO</h2>
+  <p class="note">Crea tu cuenta gratis o inicia sesión para acceder a nuestros analizadores deportivos.</p>
 </div>
-<select id="ligaProximos" style="display:none"><option value="">Cargando ligas...</option></select><select id="partido" style="display:none" disabled><option value="">Primero selecciona una liga</option></select></section>
-
-<section class="page" id="page-ajustes"><h2 class="page-heading">⚙️ AJUSTES</h2><div class="card"><section class="auth-card" id="authCard" aria-label="Acceso a la cuenta">
+<div class="card"><section class="auth-card" id="authCard" aria-label="Acceso a la cuenta">
   <h2 class="section-title">🔐 REGISTRO E INICIO DE SESIÓN</h2>
   <div id="authFormWrap">
     <p class="note">Regístrate o inicia sesión para acceder a tu cuenta y consultar tu plan.</p>
@@ -194,7 +169,52 @@ button:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #fff8,0 1px 0 #
     <button type="button" onclick="cerrarSesion()">CERRAR SESIÓN</button>
   </div>
   <div id="authMessage" class="auth-message" role="status" aria-live="polite"></div>
-</section></div>
+</section></div></div>
+<div class="card" style="text-align:center">
+  <h2 class="section-title">✈️ NUESTRO CANAL DE TELEGRAM</h2>
+  <p class="note">Únete a Apuesta Perfecta para recibir novedades, análisis y pronósticos deportivos.</p>
+  <a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a>
+</div>
+</section>
+
+
+
+
+
+<section class="page" id="page-inicio">
+<h2 class="page-heading">🏆 CENTRO DE ANÁLISIS</h2><div class="card home-hero"><div class="hero-kicker">BLACK & GOLD EDITION</div><h2 class="section-title">APUESTA PERFECTA PRO</h2><p class="note">Inteligencia deportiva, estadísticas y análisis de partidos en un solo lugar.</p><button class="hero-cta" onclick="irPagina('analizador')">📊 ABRIR ANALIZADOR DE PARTIDOS</button></div><div class="card"><h2 class="section-title">TUS HERRAMIENTAS</h2><p class="note">Selecciona una sección para comenzar tu análisis.</p>
+<div class="home-tile"><b>🎯 Jugadores</b><br><span class="note">Consulta los rematadores de cada equipo.</span></div><div class="home-tile"><b>🧩 Combinadas</b><br><span class="note">Calcula la cuota conjunta y la probabilidad estimada de tus selecciones.</span></div><button onclick="irPagina('analizador')">📊 ANALIZAR PARTIDOS DE LAS LIGAS</button><button onclick="irPagina('proximos')">📅 VER CALENDARIO DE PARTIDOS</button></div>
+<div class="card" style="display:none"><h2 class="section-title">🌎 COMPETICIONES DISPONIBLES</h2><p class="note">Selecciona una liga desde Próximos partidos para cargar sus equipos y encuentros.</p><div id="resumenLigas" class="muted">Cargando competiciones...</div></div></section>
+
+<section class="page" id="page-analizador"><h2 class="page-heading">📊 ANALIZADOR DE PARTIDOS</h2><div class="card"><h2 class="section-title">🌎 SELECCIÓN DE COMPETICIÓN</h2><label>País y liga</label><select id="liga"><option value="">Cargando ligas...</option></select><p class="note" id="estadoLigas">Conectando con SportAPI...</p><div class="divider"></div><h2 class="section-title">⚽ SELECCIÓN DEL PARTIDO</h2>
+<div class="team-grid"><div class="team-box"><div class="team-label">🏠 EQUIPO LOCAL</div><label>Seleccionar equipo</label><select id="local" disabled><option value="">Primero selecciona una liga</option></select><div id="escudoLocal" class="escudo-preview"></div></div><div class="team-box"><div class="team-label">✈️ EQUIPO VISITANTE</div><label>Seleccionar equipo</label><select id="visitante" disabled><option value="">Primero selecciona una liga</option></select><div id="escudoVisitante" class="escudo-preview"></div></div></div>
+<div class="divider"></div><p class="note">Las probabilidades se calculan automáticamente a partir de las estadísticas disponibles de SportAPI. No necesitas introducir cuotas.</p><div class="divider"></div><h2 class="section-title">🎯 MERCADOS DE REMATES</h2><p class="note">El análisis se concentra en remates totales, remates al arco, faltas y tarjetas. Las estadísticas se muestran cuando SportAPI dispone de datos.</p><button id="btnAnalizar" onclick="analizar()">📊 ANALIZAR PARTIDO AUTOMÁTICAMENTE</button></div><div class="card result" id="resultado"></div></section>
+
+<section class="page" id="page-jugadores"><h2 class="page-heading">🎯 REMATADORES</h2><div id="jugadoresPremiumLock" class="premium-lock premium-hidden"><div class="lock-title">🔒 FUNCIÓN PREMIUM</div>Gráfico de los jugadores con mayor promedio de remates.</div><div class="card" id="jugadoresPremiumContent"><h2 class="section-title">🌎 COMPETICIÓN</h2><select id="ligaJugadores"><option value="">Cargando ligas...</option></select><div class="divider"></div><h2 class="section-title">⚽ EQUIPO</h2><select id="equipoJugadores" disabled><option value="">Primero selecciona una liga</option></select><button id="btnJugadores" onclick="consultarJugadores()" disabled>📊 MOSTRAR GRÁFICO</button><div id="jugadoresInfo" class="note">Selecciona una competición y un equipo.</div></div></section>
+
+<section class="page" id="page-combinadas"><h2 class="page-heading">🧩 CONSTRUCTOR DE COMBINADAS</h2><div id="combinadasPremiumLock" class="premium-lock premium-hidden"><div class="lock-title">🔒 FUNCIÓN PREMIUM</div>Construye combinadas con probabilidades estadísticas automáticas. Disponible al activar PREMIUM.</div><div class="card" id="combinadasPremiumContent"><p class="note">Analiza primero un partido en la sección Analizador. Aquí podrás elegir mercados y la aplicación calculará la probabilidad conjunta usando los porcentajes de ese análisis. No necesitas introducir cuotas.</p><div id="estadoMercadosCombinada" class="warning">Todavía no hay mercados disponibles. Primero realiza un análisis de partido.</div><div id="selecciones"><label>Selección 1</label><select class="mercado-combi" disabled><option value="">Analiza un partido primero</option></select><label>Selección 2</label><select class="mercado-combi" disabled><option value="">Analiza un partido primero</option></select></div><button class="small-btn" onclick="agregarSeleccion()">＋ AGREGAR SELECCIÓN</button><button onclick="calcularCombinada()">CALCULAR PROBABILIDAD COMBINADA</button><div id="resultadoCombinada"></div><p class="note">La probabilidad conjunta es una estimación que supone independencia entre selecciones. Los mercados del mismo partido pueden estar relacionados, por lo que el resultado no es una garantía.</p></div></section>
+
+
+<section class="page" id="page-proximos"><h2 class="page-heading">📅 CALENDARIO DE PARTIDOS</h2><div class="card" style="display:none"><div class="fixtures-head"><div><h2 class="section-title">🌎 LIGAS DISPONIBLES</h2><p class="note" id="estadoProximos">Cargando competiciones...</p></div><span class="fixtures-count" id="contadorLigas">—</span></div><div id="listaLigas" class="league-list"><p class="note">Consultando ligas disponibles...</p></div></div><div class="card" id="panelPartidosLiga"><div class="fixtures-head"><div><h2 class="section-title" id="tituloLigaPartidos">📅 PARTIDOS DEL DÍA</h2><p class="note" id="subtituloLigaPartidos">Selecciona una liga para consultar sus encuentros.</p></div></div><div class="calendar-wrap"><button class="calendar-arrow" type="button" onclick="moverCalendario(-7)" aria-label="Semana anterior">‹</button><div id="calendarioFechas" class="calendar-strip"></div><button class="calendar-arrow" type="button" onclick="moverCalendario(7)" aria-label="Semana siguiente">›</button></div><div id="partidosLiga" class="fixture-list"><p class="note">Primero selecciona una liga.</p></div><div id="detalleProximo" class="note"></div></div><div class="card match-detail-card" id="panelFichaPartido" style="display:none">
+  <div class="fixtures-head">
+    <div><h2 class="section-title">⚽ FICHA DEL PARTIDO</h2><p class="note" id="fichaSubtitulo">Análisis de los dos equipos</p></div>
+    <button class="small-btn" type="button" onclick="cerrarFichaPartido()">✕ CERRAR</button>
+  </div>
+  <div id="fichaMarcador" class="match-title"></div>
+  <div class="detail-tabs">
+    <button type="button" class="detail-tab active" data-tab="general" onclick="mostrarFichaTab('general')">📊 GENERAL</button>
+    <button type="button" class="detail-tab" data-tab="local" onclick="mostrarFichaTab('local')">🏠 LOCAL EN CASA</button>
+    <button type="button" class="detail-tab" data-tab="visitante" onclick="mostrarFichaTab('visitante')">✈️ VISITANTE FUERA</button>
+    <button type="button" class="detail-tab" data-tab="tabla" onclick="mostrarFichaTab('tabla')">🏆 CLASIFICACIÓN</button>
+  </div>
+  <div id="fichaGeneral" class="detail-pane"><p class="note">Consultando últimos 12 partidos generales...</p></div>
+  <div id="fichaLocal" class="detail-pane" style="display:none"><p class="note">Consultando últimos partidos en casa...</p></div>
+  <div id="fichaVisitante" class="detail-pane" style="display:none"><p class="note">Consultando últimos partidos fuera...</p></div>
+  <div id="fichaTabla" class="detail-pane" style="display:none"><p class="note">Consultando clasificación...</p></div>
+</div>
+<select id="ligaProximos" style="display:none"><option value="">Cargando ligas...</option></select><select id="partido" style="display:none" disabled><option value="">Primero selecciona una liga</option></select></section>
+
+<section class="page" id="page-ajustes"><h2 class="page-heading">⚙️ AJUSTES</h2><div class="card"><div class="card" id="accountSettingsCard"><h2 class="section-title">👤 MI CUENTA</h2><p class="note" id="accountSettingsInfo">Inicia sesión para consultar tu cuenta.</p><button type="button" onclick="cerrarSesion()">CERRAR SESIÓN</button></div>
 <div class="card" id="planesCard">
   <h2 class="section-title">⭐ PLANES DE APUESTA PERFECTA PRO</h2>
   <p class="note">Consulta las opciones disponibles y elige el nivel de análisis que deseas utilizar.</p>
@@ -225,7 +245,7 @@ button:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #fff8,0 1px 0 #
   </div>
   <p class="note" id="adminPanelMessage" role="status"></p>
 </div>
-<div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.6.35<br>Backend esperado: versión 0.6.12<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
+<div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.6.36<br>Backend esperado: versión 0.6.12<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
 
 <footer>APUESTA PERFECTA PRO · ANÁLISIS ESTADÍSTICO DEPORTIVO<br>Las probabilidades son estimaciones matemáticas, no garantías.</footer></div>
 <nav class="bottom-nav" aria-label="Navegación principal"><button class="nav-btn" data-page="inicio" onclick="irPagina('inicio')"><span class="ico">🏠</span>Inicio</button><button class="nav-btn" data-page="analizador" onclick="irPagina('analizador')"><span class="ico">📊</span>Analizador</button><button class="nav-btn" data-page="jugadores" onclick="irPagina('jugadores')"><span class="ico">🎯</span>Jugadores</button><button class="nav-btn" data-page="combinadas" onclick="irPagina('combinadas')"><span class="ico">🧩</span>Combinadas</button><button class="nav-btn active" data-page="proximos" onclick="irPagina('proximos')"><span class="ico">📅</span>Próximos</button><button class="nav-btn" data-page="ajustes" onclick="irPagina('ajustes')"><span class="ico">⚙️</span>Ajustes</button></nav>
@@ -258,6 +278,22 @@ function actualizarEscudosAnalizador(){mostrarEscudo(document.getElementById("lo
 async function fetchConTiempo(url,op={},ms=25000){const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),ms);try{return await fetch(url,{...op,signal:ctl.signal});}catch(e){if(e.name==="AbortError")throw new Error("La consulta tardó más de "+Math.round(ms/1000)+" segundos. Intenta nuevamente.");throw e;}finally{clearTimeout(tm);}}
 async function leerJSON(r,mensaje="Respuesta inválida del servidor"){let d;try{d=await r.json();}catch{throw new Error(mensaje);}if(!r.ok)throw new Error(d.detail||d.message||"Error HTTP "+r.status);return d;}
 
+let datosAppInicializados=false;
+function inicializarDatosApp(){if(datosAppInicializados)return;datosAppInicializados=true;cargarLigas();cargarLigasJugadores();pintarCalendario();}
+function actualizarAccesoApp(){
+ const autenticado=!!cuentaActual;
+ document.body.classList.toggle('auth-required',!autenticado);
+ const acceso=document.getElementById('page-acceso');
+ if(!autenticado){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));if(acceso)acceso.classList.add('active');return;}
+ if(acceso)acceso.classList.remove('active');
+ const actual=document.querySelector('.page.active');
+ if(!actual||actual.id==='page-acceso')irPagina('inicio');
+ const nav=document.querySelector('.bottom-nav');if(nav)nav.style.display='';
+ inicializarDatosApp();
+ const info=document.getElementById('accountSettingsInfo');
+ if(info){const email=cuentaActual.email||'Cuenta activa';const plan=cuentaActual.is_admin?'ADMINISTRADOR':(String(cuentaActual.plan||'free').toUpperCase());info.textContent=email+' · Plan '+plan;}
+}
+
 let modoAuth='login';
 function cambiarModoAuth(modo){modoAuth=modo==='register'?'register':'login';const l=document.getElementById('tabLogin'),r=document.getElementById('tabRegister'),b=document.getElementById('authSubmit'),pw=document.getElementById('authPassword');l.classList.toggle('active',modoAuth==='login');r.classList.toggle('active',modoAuth==='register');b.textContent=modoAuth==='login'?'🔑 INICIAR SESIÓN':'✨ CREAR CUENTA';pw.autocomplete=modoAuth==='login'?'current-password':'new-password';document.getElementById('authMessage').textContent='';}
 function mostrarMensajeAuth(msg,tipo='info'){const el=document.getElementById('authMessage');el.textContent=msg;el.style.color=tipo==='error'?'#fda4af':tipo==='ok'?'var(--green)':'var(--muted)';}
@@ -278,9 +314,9 @@ async function cambiarPlanUsuario(emailCodificado,plan){
  catch(e){mensaje.textContent=e.message||'No se pudo actualizar el plan.';}
 }
 
-async function cargarEstadoAuth(){const form=document.getElementById('authFormWrap'),cuenta=document.getElementById('authAccountWrap');form.classList.remove('auth-hidden');cuentaActual=null;try{const r=await fetchConTiempo(API+'/api/auth/me',{credentials:'same-origin'},12000);if(!r.ok){cuenta.classList.add('auth-hidden');actualizarCandados();return;}const d=await r.json();const u=d.user||d.account||d;cuentaActual=u;const email=u.email||d.email||'Cuenta activa';const plan=u.is_admin?'Acceso total':(String(u.plan||'free').toLowerCase()==='premium'?'PREMIUM':'FREE');const limite=u.daily_limit??d.daily_limit??u.limit??d.limit;document.getElementById('authAccountInfo').innerHTML='<b>Sesión iniciada</b><br>'+escapar(email)+'<br>Plan: '+escapar(plan)+(limite!==undefined?' · Límite diario: '+escapar(limite):'');cuenta.classList.remove('auth-hidden');actualizarCandados();const adminCard=document.getElementById('adminPanelCard');if(adminCard){adminCard.style.display=u.is_admin===true?'block':'none';if(u.is_admin===true)cargarUsuariosAdmin();}}catch(e){const adminCard=document.getElementById('adminPanelCard');if(adminCard)adminCard.style.display='none';cuenta.classList.add('auth-hidden');actualizarCandados();mostrarMensajeAuth('No se pudo comprobar la sesión. Puedes intentar iniciar sesión o registrarte.','error');}}
+async function cargarEstadoAuth(){const form=document.getElementById('authFormWrap'),cuenta=document.getElementById('authAccountWrap');form.classList.remove('auth-hidden');cuentaActual=null;try{const r=await fetchConTiempo(API+'/api/auth/me',{credentials:'same-origin'},12000);if(!r.ok){cuenta.classList.add('auth-hidden');actualizarCandados();actualizarAccesoApp();return;}const d=await r.json();const u=d.user||d.account||d;cuentaActual=u;const email=u.email||d.email||'Cuenta activa';const plan=u.is_admin?'Acceso total':(String(u.plan||'free').toLowerCase()==='premium'?'PREMIUM':'FREE');const limite=u.daily_limit??d.daily_limit??u.limit??d.limit;document.getElementById('authAccountInfo').innerHTML='<b>Sesión iniciada</b><br>'+escapar(email)+'<br>Plan: '+escapar(plan)+(limite!==undefined?' · Límite diario: '+escapar(limite):'');cuenta.classList.remove('auth-hidden');actualizarCandados();const adminCard=document.getElementById('adminPanelCard');if(adminCard){adminCard.style.display=u.is_admin===true?'block':'none';if(u.is_admin===true)cargarUsuariosAdmin();}actualizarAccesoApp();}catch(e){const adminCard=document.getElementById('adminPanelCard');if(adminCard)adminCard.style.display='none';cuenta.classList.add('auth-hidden');actualizarCandados();actualizarAccesoApp();mostrarMensajeAuth('No se pudo comprobar la sesión. Puedes intentar iniciar sesión o registrarte.','error');}}
 async function enviarAuth(ev){ev.preventDefault();const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value,btn=document.getElementById('authSubmit');if(!email||!password){mostrarMensajeAuth('Completa el correo y la contraseña.','error');return;}btn.disabled=true;btn.textContent=modoAuth==='login'?'ENTRANDO...':'CREANDO CUENTA...';mostrarMensajeAuth('Conectando con el servidor...');try{const ruta=modoAuth==='login'?'/api/auth/login':'/api/auth/register';const r=await fetchConTiempo(API+ruta,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({email,password})},20000);const d=await leerJSON(r,'El servidor no devolvió una respuesta válida.');mostrarMensajeAuth(d.message||(modoAuth==='login'?'Inicio de sesión correcto.':'Cuenta creada correctamente.'),'ok');await cargarEstadoAuth();if(!document.getElementById('authAccountWrap').classList.contains('auth-hidden'))document.getElementById('authPassword').value='';}catch(e){mostrarMensajeAuth(e.message||'No se pudo completar la operación.','error');}finally{btn.disabled=false;btn.textContent=modoAuth==='login'?'🔑 INICIAR SESIÓN':'✨ CREAR CUENTA';}}
-async function cerrarSesion(){try{const r=await fetchConTiempo(API+'/api/auth/logout',{method:'POST',credentials:'same-origin'},12000);if(!r.ok)throw new Error('No se pudo cerrar la sesión.');document.getElementById('authFormWrap').classList.remove('auth-hidden');document.getElementById('authAccountWrap').classList.add('auth-hidden');document.getElementById('authPassword').value='';cuentaActual=null;const adminCard=document.getElementById('adminPanelCard');if(adminCard)adminCard.style.display='none';actualizarCandados();mostrarMensajeAuth('Sesión cerrada correctamente.','ok');cambiarModoAuth('login');}catch(e){mostrarMensajeAuth(e.message,'error');}}
+async function cerrarSesion(){try{const r=await fetchConTiempo(API+'/api/auth/logout',{method:'POST',credentials:'same-origin'},12000);if(!r.ok)throw new Error('No se pudo cerrar la sesión.');document.getElementById('authFormWrap').classList.remove('auth-hidden');document.getElementById('authAccountWrap').classList.add('auth-hidden');document.getElementById('authPassword').value='';cuentaActual=null;const adminCard=document.getElementById('adminPanelCard');if(adminCard)adminCard.style.display='none';actualizarCandados();actualizarAccesoApp();mostrarMensajeAuth('Sesión cerrada correctamente.','ok');cambiarModoAuth('login');}catch(e){mostrarMensajeAuth(e.message,'error');}}
 
 let ligasPrincipalesCache=null,solicitudLigasCompartida=null;
 function normalizarLiga(v){return String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();}
@@ -290,7 +326,7 @@ function llenarSelectorLigas(s,ls){if(!s)return;s.innerHTML='<option value="">Se
 async function cargarLigasJugadores(){const s=document.getElementById("ligaJugadores");if(!s)return;s.disabled=true;try{llenarSelectorLigas(s,await obtenerLigasPrincipales());}catch(e){s.innerHTML='<option value="">Error cargando ligas</option>';document.getElementById("jugadoresInfo").innerHTML='<div class="error">'+escapar(e.message)+'</div>';}finally{s.disabled=false;}}
 async function cargarEquiposJugadores(id){const s=document.getElementById("equipoJugadores"),info=document.getElementById("jugadoresInfo"),b=document.getElementById("btnJugadores");s.disabled=true;b.disabled=true;s.innerHTML='<option value="">Cargando equipos...</option>';info.textContent="Consultando equipos de la competición...";if(!id){s.innerHTML='<option value="">Primero selecciona una liga</option>';info.textContent="Selecciona una competición y un equipo.";return;}try{const r=await fetchConTiempo(API+"/api/leagues/"+encodeURIComponent(id)+"/teams",{},25000),d=await leerJSON(r);if(!Array.isArray(d.teams))throw new Error("El servidor no devolvió equipos.");registrarEscudos(d.teams);const equipos=d.teams.filter(t=>t&&t.name);s.innerHTML='<option value="">Selecciona un equipo</option>';equipos.forEach(t=>{const o=document.createElement("option");o.value=t.name;o.textContent=t.name;s.appendChild(o);});s.disabled=equipos.length===0;info.textContent=equipos.length?equipos.length+" equipos disponibles. Selecciona uno para consultar sus rematadores.":"No se encontraron equipos."; }catch(e){s.innerHTML='<option value="">Error cargando equipos</option>';info.innerHTML='<div class="error">'+escapar(e.message)+'</div>';}finally{b.disabled=!(s.options.length>1&&s.value);}}
 async function consultarJugadores(){const s=document.getElementById("equipoJugadores"),b=document.getElementById("btnJugadores"),info=document.getElementById("jugadoresInfo"),n=s.value;if(!tienePremium()){info.innerHTML=htmlCandadoPremium("REMATES POR JUGADOR","El ranking de rematadores y los tiros a puerta individuales están reservados para PREMIUM.");return;}if(!n){info.innerHTML='<div class="warning">Selecciona un equipo antes de consultar.</div>';return;}b.disabled=true;b.textContent="⏳ CONSULTANDO REMATADORES...";info.innerHTML='<p class="note">Buscando estadísticas de remates de '+escapar(n)+'...</p>';try{info.innerHTML=bloqueRematadores(n,await obtenerRematadores(n));}catch(e){info.innerHTML='<div class="error"><b>No se pudieron cargar los rematadores.</b><br>'+escapar(e.message)+'</div>';}finally{b.disabled=!s.value;b.textContent="🎯 CONSULTAR REMATADORES";}}
-function irPagina(n){actualizarCandados();document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));const p=document.getElementById("page-"+n);if(p)p.classList.add("active");document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===n));window.scrollTo({top:0,behavior:"smooth"});}
+function irPagina(n){if(!cuentaActual){actualizarAccesoApp();return;}actualizarCandados();document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));const p=document.getElementById("page-"+n);if(p)p.classList.add("active");document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===n));window.scrollTo({top:0,behavior:"smooth"});}
 function formatoFechaPartido(p){const f=String(p.datetime||p.date||""),a=f.split(" "),z=(a[0]||"").split("-");let bonita=a[0]||"Fecha pendiente";if(z.length===3)bonita=z[2]+"/"+z[1]+"/"+z[0];return a[1]?bonita+" · "+a[1].slice(0,3):bonita;}
 function fechaISOlocal(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),dia=String(d.getDate()).padStart(2,"0");return `${y}-${m}-${dia}`;}
 function fechaPartidoISO(p){const raw=String(p.datetime||p.date||p.fecha||"");const m=raw.match(/(\d{4}-\d{2}-\d{2})/);return m?m[1]:"";}
@@ -511,7 +547,7 @@ document.getElementById("local").addEventListener("change",()=>{if(partidoSelecc
 document.getElementById("visitante").addEventListener("change",()=>{if(partidoSeleccionado&&document.getElementById("visitante").value!==partidoSeleccionado.away_team){partidoSeleccionado=null;document.getElementById("partido").value="";}actualizarEscudosAnalizador();});
 document.getElementById("ligaJugadores").addEventListener("change",e=>cargarEquiposJugadores(e.target.value));
 document.getElementById("equipoJugadores").addEventListener("change",e=>{document.getElementById("btnJugadores").disabled=!e.target.value;});
-document.addEventListener("DOMContentLoaded",()=>{irPagina("inicio");pintarCalendario();cargarEstadoAuth();cargarLigas();cargarLigasJugadores();comprobarServidor();});
+document.addEventListener("DOMContentLoaded",()=>{document.body.classList.add('auth-required');actualizarAccesoApp();cargarEstadoAuth();comprobarServidor();});
 </script>
 </body>
 </html>
