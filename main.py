@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.4"
+APP_VERSION = "0.6.5"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -38,8 +38,14 @@ app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 # --------------------------------------------------
 
 CACHE = {}
-CACHE_SECONDS = 600
-LIVE_CACHE_SECONDS = 45
+# Política central de caché compartida en Upstash Redis.
+# El caché histórico dura 48 horas para evitar repetir consultas de equipos
+# y estadísticas ya descargadas. El calendario se refresca cada 6 horas.
+CACHE_SECONDS = 21600
+TEAM_CACHE_SECONDS = 172800
+FIXTURE_HISTORY_CACHE_SECONDS = 172800
+CALENDAR_CACHE_SECONDS = 21600
+LEAGUE_CACHE_SECONDS = 21600
 
 REDIS_URL = os.getenv("UPSTASH_REDIS_REST_URL", "").rstrip("/")
 REDIS_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN", "")
@@ -638,7 +644,25 @@ def poisson(lam: float, k: int) -> float:
     return exp(-lam) * (lam ** k) / factorial(k)
 
 
-def consultar_sportapi(path: str, timeout: int = 25, cache_seconds: int = CACHE_SECONDS):
+def cache_ttl_for_path(path: str) -> int:
+    """Asigna un TTL según el tipo de dato; las rutas históricas se comparten entre usuarios."""
+    ruta = path.split("?", 1)[0]
+    if ruta.startswith("/teams/slug/") or re.fullmatch(r"/teams/\d+", ruta):
+        return TEAM_CACHE_SECONDS
+    if re.fullmatch(r"/fixtures/\d+/(stats|events)", ruta):
+        return FIXTURE_HISTORY_CACHE_SECONDS
+    if ruta.startswith("/fixtures/date/"):
+        return CALENDAR_CACHE_SECONDS
+    if ruta == "/leagues" or ruta.startswith("/leagues/") or ruta.startswith("/standings/"):
+        return LEAGUE_CACHE_SECONDS
+    if ruta.startswith("/players/"):
+        return 86400
+    return CACHE_SECONDS
+
+
+def consultar_sportapi(path: str, timeout: int = 25, cache_seconds: int | None = None):
+    if cache_seconds is None:
+        cache_seconds = cache_ttl_for_path(path)
     cache_key = "sportapi:" + path
     cached = cache_get(cache_key, cache_seconds)
     if cached is not None:
@@ -679,40 +703,6 @@ def nombre_equipo(valor):
     if isinstance(valor, dict):
         return valor.get("name") or valor.get("full_name") or ""
     return valor or ""
-
-
-def normalizar_partido_en_vivo(partido, league_name=None, league_id=None):
-    if not isinstance(partido, dict):
-        return None
-    status = str(partido.get("status") or partido.get("fixture_status") or "").upper()
-    if status not in ("LIVE", "1H", "2H", "HT", "ET", "P", "INT"):
-        return None
-    local = partido.get("home_team") or partido.get("home") or partido.get("local") or partido.get("home_name")
-    visitante = partido.get("away_team") or partido.get("away") or partido.get("visitor") or partido.get("away_name")
-    local, visitante = nombre_equipo(local), nombre_equipo(visitante)
-    if not local or not visitante:
-        return None
-    home_score, away_score = partido.get("home_score"), partido.get("away_score")
-    if isinstance(home_score, dict):
-        home_score = home_score.get("current") or home_score.get("total")
-    if isinstance(away_score, dict):
-        away_score = away_score.get("current") or away_score.get("total")
-    liga = partido.get("league") or partido.get("competition") or {}
-    if isinstance(liga, dict):
-        liga_nombre = liga.get("name") or league_name
-        league_id = liga.get("id") or league_id
-    else:
-        liga_nombre = league_name or str(liga)
-    return {
-        "id": partido.get("id") or partido.get("fixture_id"),
-        "date": partido.get("date") or partido.get("datetime"),
-        "datetime": partido.get("datetime") or partido.get("date"),
-        "minute": partido.get("minute") or partido.get("elapsed") or partido.get("time"),
-        "status": status, "home_team": str(local), "away_team": str(visitante),
-        "home_score": home_score, "away_score": away_score,
-        "league_name": liga_nombre or "Competición no disponible",
-        "league_id": league_id, "stage": partido.get("stage") or partido.get("round") or ""
-    }
 
 
 def normalizar_partido_fecha(partido):
@@ -757,7 +747,7 @@ def normalizar_partido_fecha(partido):
 
 @app.get("/api/leagues")
 def obtener_ligas():
-    result = consultar_sportapi("/leagues", cache_seconds=21600)
+    result = consultar_sportapi("/leagues", cache_seconds=LEAGUE_CACHE_SECONDS)
     if not result.get("success"):
         raise HTTPException(status_code=502, detail="No se pudieron obtener las ligas.")
     ligas = []
@@ -852,40 +842,13 @@ def obtener_escudo_equipo(team_id: int):
     return Response(content=image_bytes, media_type=content_type, headers={"Cache-Control": "public, max-age=86400"})
 
 
-@app.get("/api/live")
-@app.get("/api/fixtures/live")
-def obtener_partidos_en_vivo():
-    fecha = datetime.now(TIMEZONE).date().isoformat()
-    result = consultar_sportapi(f"/fixtures/date/{fecha}", timeout=25, cache_seconds=LIVE_CACHE_SECONDS)
-    if not result.get("success"):
-        raise HTTPException(status_code=502, detail="SportAPI no pudo consultar los partidos de hoy.")
-    origen = result.get("data")
-    if isinstance(origen, dict):
-        partidos = origen.get("fixtures") or origen.get("matches") or origen.get("results") or []
-    elif isinstance(origen, list):
-        partidos = origen
-    else:
-        partidos = result.get("fixtures") or result.get("matches") or result.get("results") or []
-    en_vivo = []
-    for partido in partidos:
-        normalizado = normalizar_partido_en_vivo(partido)
-        if normalizado:
-            en_vivo.append(normalizado)
-    en_vivo.sort(key=lambda p: str(p.get("league_name") or ""))
-    return {
-        "success": True, "date": fecha, "timezone": "America/Bogota",
-        "total": len(en_vivo), "matches": en_vivo,
-        "message": "Partidos en vivo consultados correctamente." if en_vivo else "No hay partidos en vivo disponibles en este momento."
-    }
-
-
 @app.get("/api/fixtures/date/{fecha}")
 def obtener_partidos_por_fecha(fecha: str):
     try:
         fecha_validada = datetime.strptime(fecha, "%Y-%m-%d").date().isoformat()
     except ValueError:
         raise HTTPException(status_code=400, detail="Fecha no válida. Usa el formato AAAA-MM-DD.")
-    result = consultar_sportapi(f"/fixtures/date/{fecha_validada}", timeout=25, cache_seconds=180)
+    result = consultar_sportapi(f"/fixtures/date/{fecha_validada}", timeout=25, cache_seconds=CALENDAR_CACHE_SECONDS)
     if not result.get("success"):
         raise HTTPException(status_code=502, detail="SportAPI no pudo consultar los partidos de la fecha seleccionada.")
     origen = result.get("data")
@@ -1172,7 +1135,7 @@ def test_sportapi():
 def fixture_stats(fixture_id: int, user=Depends(require_premium_user)):
     if fixture_id <= 0:
         raise HTTPException(status_code=400, detail="ID de partido no válido.")
-    result = consultar_sportapi(f"/fixtures/{fixture_id}/stats", cache_seconds=86400)
+    result = consultar_sportapi(f"/fixtures/{fixture_id}/stats", cache_seconds=FIXTURE_HISTORY_CACHE_SECONDS)
     if not result.get("success"):
         raise HTTPException(status_code=404, detail="No hay estadísticas disponibles.")
     return result
@@ -1182,7 +1145,7 @@ def fixture_stats(fixture_id: int, user=Depends(require_premium_user)):
 def fixture_events(fixture_id: int, user=Depends(require_premium_user)):
     if fixture_id <= 0:
         raise HTTPException(status_code=400, detail="ID de partido no válido.")
-    result = consultar_sportapi(f"/fixtures/{fixture_id}/events", cache_seconds=86400)
+    result = consultar_sportapi(f"/fixtures/{fixture_id}/events", cache_seconds=FIXTURE_HISTORY_CACHE_SECONDS)
     if not result.get("success"):
         raise HTTPException(status_code=404, detail="No hay eventos disponibles para este partido.")
     return result
@@ -1247,7 +1210,7 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
         if not fixture_id:
             continue
         try:
-            estadisticas = consultar_sportapi(f"/fixtures/{fixture_id}/stats", cache_seconds=86400)
+            estadisticas = consultar_sportapi(f"/fixtures/{fixture_id}/stats", cache_seconds=FIXTURE_HISTORY_CACHE_SECONDS)
             if estadisticas.get("success") and estadisticas.get("available"):
                 valores = estadisticas.get("data", {}).get(lado, {})
                 if isinstance(valores, dict) and valores:
@@ -1261,7 +1224,7 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
             if error.status_code == 429:
                 raise error
         try:
-            eventos = consultar_sportapi(f"/fixtures/{fixture_id}/events", cache_seconds=86400)
+            eventos = consultar_sportapi(f"/fixtures/{fixture_id}/events", cache_seconds=FIXTURE_HISTORY_CACHE_SECONDS)
             if eventos.get("success"):
                 lista_eventos = eventos.get("data", [])
                 if isinstance(lista_eventos, list):
