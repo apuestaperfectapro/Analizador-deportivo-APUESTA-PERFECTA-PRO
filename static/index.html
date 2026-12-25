@@ -124,7 +124,7 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
   </div>
   <p class="note" id="adminPanelMessage" role="status"></p>
 </div>
-<div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.6.14<br>Backend esperado: versión 0.6.2<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
+<div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.6.15<br>Backend esperado: versión 0.6.2<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
 
 <footer>APUESTA PERFECTA PRO · ANÁLISIS ESTADÍSTICO DEPORTIVO<br>Las probabilidades son estimaciones matemáticas, no garantías.</footer></div>
 <nav class="bottom-nav" aria-label="Navegación principal"><button class="nav-btn active" data-page="inicio" onclick="irPagina('inicio')"><span class="ico">🏠</span>Inicio</button><button class="nav-btn" data-page="analizador" onclick="irPagina('analizador')"><span class="ico">📊</span>Analizador</button><button class="nav-btn" data-page="jugadores" onclick="irPagina('jugadores')"><span class="ico">🎯</span>Jugadores</button><button class="nav-btn" data-page="combinadas" onclick="irPagina('combinadas')"><span class="ico">🧩</span>Combinadas</button><button class="nav-btn" data-page="envivo" onclick="irPagina('envivo')"><span class="ico">🔴</span>En vivo</button><button class="nav-btn" data-page="proximos" onclick="irPagina('proximos')"><span class="ico">📅</span>Próximos</button><button class="nav-btn" data-page="ajustes" onclick="irPagina('ajustes')"><span class="ico">⚙️</span>Ajustes</button></nav>
@@ -202,29 +202,47 @@ async function obtenerFormaEquipo(n){const r=await fetchConTiempo(API+"/api/team
 function bloqueFormaEquipo(nombre,d){const f=Array.isArray(d.form)?d.form:[],z=d.summary||{},badges=f.map(x=>`<span class="form-badge ${escapar(x.result)}" title="${escapar(x.opponent)} · ${x.goals_for}-${x.goals_against}">${escapar(x.result)}</span>`).join(""),racha=f.slice(0,5),wins=Number(z.wins)||0,draws=Number(z.draws)||0,losses=Number(z.losses)||0,descripcion=wins>losses?"Llega con más victorias que derrotas en la muestra consultada.":losses>wins?"Su balance reciente muestra más derrotas que victorias.":"Su balance reciente está equilibrado entre resultados.";return `<div class="form-card"><div class="form-head"><b>📈 ${escapar(nombre)} · ÚLTIMOS ${f.length} PARTIDOS</b><span class="note">Más reciente primero</span></div><div class="form-badges">${badges||"<span class=note>Sin resultados disponibles</span>"}</div><div class="form-summary"><div>Victorias<b>${wins}</b></div><div>Empates<b>${draws}</b></div><div>Derrotas<b>${losses}</b></div></div><div class="form-summary"><div>Goles a favor / partido<b>${mostrar(z.goals_for_avg,2)}</b></div><div>Goles recibidos / partido<b>${mostrar(z.goals_against_avg,2)}</b></div><div>Partidos analizados<b>${f.length}</b></div></div><div class="form-insight">${descripcion} ${racha.length?"Últimos resultados: "+racha.map(x=>escapar(x.result)+" "+x.goals_for+"-"+x.goals_against+" vs "+escapar(x.opponent)).join(" · "):""}</div></div>`;}
 function bloqueComparacionEquipos(nl,aL,nv,aV){const items=[["Goles a favor",aL.goals_for,aV.goals_for],["Remates totales",aL.shots,aV.shots],["Remates al arco",aL.shots_on_target,aV.shots_on_target],["Faltas",aL.fouls,aV.fouls],["Tarjetas amarillas",aL.yellow_cards,aV.yellow_cards]];return `<div class="compare-card"><h3>⚖️ COMPARACIÓN DE ESTILO DE JUEGO</h3><div class="note">Promedios por partido según los registros disponibles de SportAPI.</div>${items.map(([t,l,v])=>{const x=numero(l),y=numero(v);if(x===null&&y===null)return `<div class="compare-row"><div class="compare-side"><small>${escapar(nl)}</small>Sin dato</div><div class="compare-mid">${t}</div><div class="compare-side"><small>${escapar(nv)}</small>Sin dato</div></div>`;const mx=Math.max(x||0,y||0,0.01),wl=Math.max(0,(x||0)/mx*100),wv=Math.max(0,(y||0)/mx*100);return `<div class="compare-row"><div class="compare-side"><small>${escapar(nl)} · ${mostrar(x,2)}</small><div class="compare-track"><div class="compare-fill" style="width:${wl}%"></div></div></div><div class="compare-mid">${t}</div><div class="compare-side"><small>${escapar(nv)} · ${mostrar(y,2)}</small><div class="compare-track"><div class="compare-fill away" style="width:${wv}%"></div></div></div></div>`;}).join("")}</div>`;}
 function bloqueVeredictoInteligente(nl,aL,nv,aV,fl,fv){
- const resumen=d=>d&&d.summary?d.summary:{};
- const sl=resumen(fl),sv=resumen(fv);
- const num=x=>{const n=numero(x);return n===null?null:n;};
- const metrics=(left,right,higher=true)=>{
-  const l=num(left),r=num(right);if(l===null&&r===null)return null;if(l===null)return {winner:nv,reason:"dato disponible solo para el visitante"};if(r===null)return {winner:nl,reason:"dato disponible solo para el local"};
-  if(Math.abs(l-r)<0.01)return {winner:"EMPATE",reason:"valores prácticamente iguales"};
-  return {winner:(higher?(l>r):(l<r))?nl:nv,reason:"comparación de promedios"};
+ const n=x=>{const v=numero(x);return v===null?null:v;};
+ const summary=d=>d&&d.summary&&typeof d.summary==="object"?d.summary:{};
+ const sl=summary(fl),sv=summary(fv);
+ const form=z=>{const w=n(z.wins),d=n(z.draws),l=n(z.losses),played=(w||0)+(d||0)+(l||0);return played?{played,points:((w||0)*3+(d||0))/played,w:w||0,d:d||0,l:l||0}:null;};
+ const fL=form(sl),fV=form(sv);
+ // Cada comparación se normaliza entre ambos equipos; no se inventan datos faltantes.
+ const compare=(x,y,higher=true)=>{
+  x=n(x);y=n(y);if(x===null||y===null)return null;
+  const total=Math.abs(x)+Math.abs(y);if(total<0.0001)return {left:50,right:50,tie:true};
+  let left=higher?x:y,right=higher?y:x;
+  const advantage=(left-right)/Math.max(Math.abs(left)+Math.abs(right),0.0001);
+  return {left:50+50*advantage,right:50-50*advantage,tie:Math.abs(advantage)<0.015};
  };
- const formScore=z=>{const w=num(z.wins)||0,d=num(z.draws)||0,l=num(z.losses)||0;return {score:w*3+d,played:w+d+l,w,d,l};};
- const fL=formScore(sl),fV=formScore(sv);
- const formWinner=fL.played&&fV.played?(fL.score===fV.score?"EMPATE":fL.score>fV.score?nl:nv):fL.played?nl:fV.played?nv:null;
- const attackItems=[metrics(aL.goals_for,aV.goals_for),metrics(aL.shots,aV.shots),metrics(aL.shots_on_target,aV.shots_on_target)].filter(Boolean);
- const attackL=attackItems.filter(x=>x.winner===nl).length,attackV=attackItems.filter(x=>x.winner===nv).length;
- const attackWinner=attackItems.length?(attackL===attackV?"EMPATE":attackL>attackV?nl:nv):null;
- const defense=metrics(aL.goals_against,aV.goals_against,false);
- const dims=[formWinner,attackWinner,defense?.winner].filter(x=>x&&x!=="EMPATE");
- const votesL=dims.filter(x=>x===nl).length,votesV=dims.filter(x=>x===nv).length;
- const overall=dims.length?(votesL===votesV?"PARTIDO EQUILIBRADO":votesL>votesV?nl:nv):"SIN DATOS SUFICIENTES";
- const label=x=>x||"Sin datos comparables";
- const line=(name,winner,detail)=>`<div class="verdict-metric"><small>${name}</small><b>${escapar(label(winner))}</b><small>${detail}</small></div>`;
- let explanation=overall===nl?`${nl} presenta más señales favorables en los datos disponibles.`:overall===nv?`${nv} presenta más señales favorables en los datos disponibles.`:overall==="PARTIDO EQUILIBRADO"?"Los indicadores disponibles están repartidos; no hay una ventaja clara.":"No hay suficientes estadísticas comparables para emitir un veredicto responsable.";
- const formDetail=fL.played&&fV.played?`${fL.w}-${fL.d}-${fL.l} / ${fV.w}-${fV.d}-${fV.l}`:"muestra incompleta";
- return `<div class="verdict-card"><div class="verdict-title">🧠 VEREDICTO INTELIGENTE DEL PARTIDO</div><div class="verdict-lead">${escapar(explanation)}</div><div class="verdict-grid">${line("MEJOR FORMA",formWinner,formDetail)}${line("MAYOR ATAQUE",attackWinner,`${attackL} indicadores vs ${attackV}`)}${line("MEJOR DEFENSA",defense?.winner,`Goles recibidos: ${mostrar(aL.goals_against,2)} / ${mostrar(aV.goals_against,2)}`)}</div><div class="verdict-lead"><b>Lectura:</b> ${escapar(nl)} promedia ${mostrar(aL.goals_for,2)} goles a favor y ${mostrar(aL.goals_against,2)} en contra; ${escapar(nv)} promedia ${mostrar(aV.goals_for,2)} a favor y ${mostrar(aV.goals_against,2)} en contra. En ataque se comparan también remates totales y al arco cuando están disponibles.</div><div class="verdict-note">El veredicto resume forma, producción ofensiva y goles recibidos de los últimos registros disponibles. No es una predicción segura ni sustituye las probabilidades del análisis. Si faltan estadísticas, no se inventan.</div></div>`;
+ const weighted=(items)=>{let l=0,r=0,w=0;items.forEach(([c,weight])=>{if(c){l+=c.left*weight;r+=c.right*weight;w+=weight;}});return w?{left:l/w,right:r/w}:null;};
+ const formCmp=fL&&fV?compare(fL.points,fV.points,true):null;
+ const attack=weighted([[compare(aL.goals_for,aV.goals_for,true),0.4],[compare(aL.shots,aV.shots,true),0.3],[compare(aL.shots_on_target,aV.shots_on_target,true),0.3]]);
+ const defense=compare(aL.goals_against,aV.goals_against,false);
+ const overall=weighted([[formCmp,0.40],[attack,0.35],[defense,0.25]]);
+ const scoreL=overall?overall.left:null,scoreV=overall?overall.right:null;
+ const verdict=!overall?"SIN DATOS SUFICIENTES":Math.abs(scoreL-scoreV)<5?"PARTIDO EQUILIBRADO":scoreL>scoreV?nl:nv;
+ const winner=(c)=>!c?"Sin datos":c.tie?"Muy parejo":c.left>c.right?nl:nv;
+ const fmt=(v,d=2)=>v===null||v===undefined?"sin dato":mostrar(v,d);
+ const formDetail=fL&&fV?`${nl}: ${fL.w}-${fL.d}-${fL.l} (${fmt(fL.points)} pts/partido); ${nv}: ${fV.w}-${fV.d}-${fV.l} (${fmt(fV.points)} pts/partido).`:
+  "No hay resultados suficientes de ambos equipos para comparar la forma reciente.";
+ const attackDetail=[
+  `goles a favor ${fmt(n(aL.goals_for))} vs ${fmt(n(aV.goals_for))}`,
+  `remates totales ${fmt(n(aL.shots))} vs ${fmt(n(aV.shots))}`,
+  `remates al arco ${fmt(n(aL.shots_on_target))} vs ${fmt(n(aV.shots_on_target))}`
+ ].join("; ");
+ const defenseDetail=`Goles recibidos por partido: ${nl} ${fmt(n(aL.goals_against))} y ${nv} ${fmt(n(aV.goals_against))}.`;
+ const reasons=[];
+ if(formCmp)reasons.push(formCmp.tie?"La forma reciente está muy igualada.":`${winner(formCmp)} llega con mejor rendimiento reciente según puntos por partido.`);
+ else reasons.push("La forma reciente no se pudo comparar con datos completos.");
+ if(attack)reasons.push(`${winner(attack)==="Muy parejo"?"El ataque está equilibrado":winner(attack)+" muestra mayor producción ofensiva"}, considerando goles, remates totales y remates al arco disponibles.`);
+ else reasons.push("Faltan estadísticas ofensivas comparables para valorar el ataque.");
+ if(defense)reasons.push(defense.tie?"La defensa presenta cifras de goles recibidos similares.":`${winner(defense)} ha recibido menos goles por partido y muestra mejor dato defensivo.`);
+ else reasons.push("No hay datos defensivos comparables de goles recibidos.");
+ const headline=verdict===nl?`${nl} llega mejor respaldado por los datos disponibles.`:verdict===nv?`${nv} llega mejor respaldado por los datos disponibles.`:verdict==="PARTIDO EQUILIBRADO"?"El análisis no encuentra una ventaja estadística clara.":"No hay suficientes datos comparables para elegir un equipo.";
+ const row=(title,w,detail)=>`<div class="verdict-metric"><small>${title}</small><b>${escapar(w||"Sin datos")}</b><small>${escapar(detail)}</small></div>`;
+ const totalDetail=overall?`Índice comparativo orientativo: ${nl} ${scoreL.toFixed(0)}/100 · ${nv} ${scoreV.toFixed(0)}/100. No representa una probabilidad de victoria.`:"Índice no calculado por falta de datos comparables.";
+ return `<div class="verdict-card"><div class="verdict-title">🧠 VEREDICTO INTELIGENTE DEL PARTIDO</div><div class="verdict-lead"><b>${escapar(headline)}</b></div><div class="verdict-grid">${row("MEJOR FORMA",winner(formCmp),formDetail)}${row("MAYOR PODER OFENSIVO",winner(attack),attackDetail)}${row("MEJOR DEFENSA",winner(defense),defenseDetail)}</div><div class="verdict-lead"><b>¿POR QUÉ?</b><ul>${reasons.map(x=>`<li>${escapar(x)}</li>`).join("")}</ul></div><div class="verdict-lead"><b>Índice comparativo:</b> ${escapar(totalDetail)}</div><div class="verdict-note">La valoración pondera forma reciente (40%), ataque (35%) y defensa (25%). Dentro del ataque considera goles a favor, remates totales y remates al arco. Si falta un dato, se excluye del cálculo; no se interpreta como cero. Es una lectura estadística orientativa, no una garantía ni una apuesta segura.</div></div>`;
 }
 function bloqueEquipo(n,a){return `<h3>${escapar(n)}</h3><div class="team-stats"><div>Goles a favor: <b>${mostrar(a.goals_for)}</b><br>Goles en contra: <b>${mostrar(a.goals_against)}</b><br>Tiros totales: <b>${mostrar(a.shots)}</b><br>Tiros a puerta: <b>${mostrar(a.shots_on_target)}</b><br>Tiros fuera: <b>${mostrar(a.shots_off_target)}</b></div><div>Faltas: <b>${mostrar(a.fouls)}</b><br>Amarillas: <b>${mostrar(a.yellow_cards)}</b><br>Rojas: <b>${mostrar(a.red_cards)}</b><br>Atajadas: <b>${mostrar(a.saves)}</b><br>Asistencias: <b>${mostrar(a.assists)}</b></div><div>Pases: <b>${mostrar(a.total_passes,0)}</b><br>Precisión: <b>${mostrar(a.pass_accuracy,2)}%</b></div><div>Entradas: <b>${mostrar(a.tackles)}</b><br>Efectividad: <b>${mostrar(a.tackle_success,2)}%</b></div></div>`;}
 function bloqueEstadisticasReales(d){const l=d.home||{},v=d.away||{},items=[["Remates",l.shots,v.shots],["Remates al arco",l.shots_on_target,v.shots_on_target],["Remates fuera",l.shots_off_target,v.shots_off_target],["Faltas",l.fouls,v.fouls],["Tarjetas amarillas",l.yellow_cards,v.yellow_cards],["Tarjetas rojas",l.red_cards,v.red_cards],["Pases",l.total_passes,v.total_passes],["Precisión de pases (%)",l.pass_accuracy,v.pass_accuracy],["Atajadas",l.saves,v.saves],["Entradas",l.tackles,v.tackles]];return `<h2 class="section-title">📡 ESTADÍSTICAS REALES DEL PARTIDO</h2><div class="stat-pair"><div><b>LOCAL</b></div><div><b>VISITANTE</b></div></div>${items.map(x=>`<div class="stat-pair"><div><small>${x[0]}</small><b>${mostrar(x[1],2)}</b></div><div><small>${x[0]}</small><b>${mostrar(x[2],2)}</b></div></div>`).join("")}`;}
