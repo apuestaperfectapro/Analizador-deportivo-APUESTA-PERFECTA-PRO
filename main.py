@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.3"
+APP_VERSION = "0.6.4"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -915,6 +915,8 @@ def obtener_partidos_por_fecha(fecha: str):
 
 def obtener_ultimos_partidos(slug: str, venue: str = None):
     slug = equipo_slug_valido(slug)
+    if venue not in (None, "home", "away"):
+        raise HTTPException(status_code=400, detail="Condición de local/visitante no válida.")
     resultado = consultar_sportapi(f"/teams/slug/{slug}")
     if not resultado.get("success"):
         raise HTTPException(status_code=404, detail="Equipo no encontrado.")
@@ -951,77 +953,137 @@ def obtener_ultimos_partidos(slug: str, venue: str = None):
             pertenece = fuente_id
         if not pertenece or not partido_terminado(partido):
             continue
+        vistos.add(partido_id)
         if not home_slug and home_name == nombre:
             partido["home_slug"] = slug
-            home_slug = slug
         if not away_slug and away_name == nombre:
             partido["away_slug"] = slug
-            away_slug = slug
-        # Filtra la condición solicitada: local en casa o visitante fuera.
-        if venue == "home" and home_slug != slug and str(home_id) != str(team_id):
-            continue
-        if venue == "away" and away_slug != slug and str(away_id) != str(team_id):
-            continue
-        vistos.add(partido_id)
         combinados.append(partido)
     combinados.sort(key=lambda p: p.get("date") or p.get("datetime") or "", reverse=True)
+    if venue == "home":
+        combinados = [p for p in combinados if str(p.get("home_slug", "")).lower() == slug]
+    elif venue == "away":
+        combinados = [p for p in combinados if str(p.get("away_slug", "")).lower() == slug]
     ultimos = combinados[:12]
     if not ultimos:
-        raise HTTPException(status_code=404, detail="No hay partidos terminados disponibles para este equipo.")
-    return {"team": team_name, "team_id": team_id, "matches": ultimos, "matches_found": len(ultimos)}
+        condicion = " como local" if venue == "home" else " como visitante" if venue == "away" else ""
+        raise HTTPException(status_code=404, detail="No hay partidos terminados disponibles" + condicion + " para este equipo.")
+    return {
+        "team": team_name, "team_id": team_id, "matches": ultimos,
+        "matches_found": len(ultimos), "requested_matches": 12,
+        "venue": venue or "all"
+    }
 
 
 @app.get("/api/team/{slug}/last12")
 def team_last12(slug: str):
     resultado = obtener_ultimos_partidos(slug)
+    forma = []
+    victorias = empates = derrotas = goles_favor = goles_contra = 0
+    team_id = resultado.get("team_id")
+    team_slug = slug.lower()
+
+    for partido in resultado["matches"]:
+        home_slug = str(partido.get("home_slug", "")).lower()
+        away_slug = str(partido.get("away_slug", "")).lower()
+        home_id = partido.get("home_id")
+        away_id = partido.get("away_id")
+        es_local = (home_slug == team_slug or
+                    (team_id is not None and str(home_id) == str(team_id)))
+        es_visitante = (away_slug == team_slug or
+                        (team_id is not None and str(away_id) == str(team_id)))
+        if not es_local and not es_visitante:
+            nombre = str(resultado.get("team", "")).strip().lower()
+            es_local = str(partido.get("home_team", "")).strip().lower() == nombre
+            es_visitante = str(partido.get("away_team", "")).strip().lower() == nombre
+        if not es_local and not es_visitante:
+            continue
+
+        gf = partido.get("home_score") if es_local else partido.get("away_score")
+        gc = partido.get("away_score") if es_local else partido.get("home_score")
+        try:
+            gf, gc = int(gf), int(gc)
+        except (TypeError, ValueError):
+            continue
+
+        goles_favor += gf
+        goles_contra += gc
+        if gf > gc:
+            resultado_partido = "W"
+            victorias += 1
+        elif gf == gc:
+            resultado_partido = "D"
+            empates += 1
+        else:
+            resultado_partido = "L"
+            derrotas += 1
+
+        rival = partido.get("away_team") if es_local else partido.get("home_team")
+        forma.append({
+            "result": resultado_partido,
+            "goals_for": gf,
+            "goals_against": gc,
+            "opponent": rival or "Rival",
+            "date": partido.get("date") or partido.get("datetime") or "",
+            "home_away": "Local" if es_local else "Visitante"
+        })
+
+    partidos_validos = len(forma)
     return {
-        "team": resultado["team"], "matches_found": resultado["matches_found"],
-        "requested_matches": 12, "matches": resultado["matches"],
-        "message": "Últimos partidos terminados disponibles."
+        "team": resultado["team"],
+        "matches_found": partidos_validos,
+        "requested_matches": 12,
+        "matches": resultado["matches"],
+        "form": forma,
+        "summary": {
+            "wins": victorias,
+            "draws": empates,
+            "losses": derrotas,
+            "goals_for_avg": round(goles_favor / partidos_validos, 2) if partidos_validos else None,
+            "goals_against_avg": round(goles_contra / partidos_validos, 2) if partidos_validos else None
+        },
+        "message": "Forma y resultados calculados con los últimos partidos terminados disponibles."
     }
 
 
 @app.get("/api/team/{slug}/last12-venue/{venue}")
 def team_last12_venue(slug: str, venue: str):
-    venue = venue.lower().strip()
+    """Últimos 12 partidos terminados del equipo en una condición concreta."""
+    venue = venue.strip().lower()
     if venue not in ("home", "away"):
-        raise HTTPException(status_code=400, detail="La condición debe ser home o away.")
+        raise HTTPException(status_code=400, detail="Usa home o away.")
     resultado = obtener_ultimos_partidos(slug, venue=venue)
-    partidos = resultado["matches"]
-    ganados = empatados = perdidos = 0
-    goles_favor = goles_contra = 0
-    for partido in partidos:
-        home_id = partido.get("home_id")
-        team_id = resultado.get("team_id")
-        es_local = (str(home_id) == str(team_id)) if team_id is not None else str(partido.get("home_slug", "")).lower() == slug.lower()
-        marcador = partido.get("scores") or partido.get("score") or {}
-        if isinstance(marcador, dict):
-            home_goals = marcador.get("home", marcador.get("home_score"))
-            away_goals = marcador.get("away", marcador.get("away_score"))
-        else:
-            home_goals = away_goals = None
-        try:
-            hg, ag = int(home_goals), int(away_goals)
-        except (TypeError, ValueError):
+    matches = resultado["matches"]
+    goals_for = goals_against = wins = draws = losses = 0
+    for match in matches:
+        is_home = venue == "home"
+        gf = match.get("home_score") if is_home else match.get("away_score")
+        ga = match.get("away_score") if is_home else match.get("home_score")
+        if gf is None or ga is None:
             continue
-        gf, gc = (hg, ag) if es_local else (ag, hg)
-        goles_favor += gf
-        goles_contra += gc
-        if gf > gc:
-            ganados += 1
-        elif gf == gc:
-            empatados += 1
+        gf, ga = float(gf), float(ga)
+        goals_for += gf
+        goals_against += ga
+        if gf > ga:
+            wins += 1
+        elif gf == ga:
+            draws += 1
         else:
-            perdidos += 1
-    total = len(partidos)
+            losses += 1
+    counted = wins + draws + losses
     return {
-        "team": resultado["team"], "venue": venue,
-        "matches_found": total, "requested_matches": 12,
-        "record": {"wins": ganados, "draws": empatados, "losses": perdidos},
-        "averages": {"goals_for": round(goles_favor / total, 2) if total else 0,
-                     "goals_against": round(goles_contra / total, 2) if total else 0},
-        "matches": partidos,
-        "message": "Últimos partidos terminados como local." if venue == "home" else "Últimos partidos terminados como visitante."
+        "team": resultado["team"],
+        "venue": venue,
+        "requested_matches": 12,
+        "matches_found": len(matches),
+        "matches_counted": counted,
+        "record": {"wins": wins, "draws": draws, "losses": losses},
+        "goals": {
+            "for": round(goals_for / counted, 2) if counted else None,
+            "against": round(goals_against / counted, 2) if counted else None
+        },
+        "matches": matches,
+        "message": "Rendimiento por condición calculado con partidos finalizados disponibles."
     }
 
 
