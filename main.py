@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.3"
+APP_VERSION = "0.6.2"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -610,10 +610,14 @@ class MatchInput(BaseModel):
     home_conceded: float = Field(ge=0, le=10)
     away_scored: float = Field(ge=0, le=10)
     away_conceded: float = Field(ge=0, le=10)
+    home_corners: float = Field(default=5, ge=0, le=30)
+    away_corners: float = Field(default=5, ge=0, le=30)
     home_cards: float = Field(default=2, ge=0, le=15)
     away_cards: float = Field(default=2, ge=0, le=15)
     home_shots_on_target: float = Field(default=5, ge=0, le=30)
     away_shots_on_target: float = Field(default=4, ge=0, le=30)
+    home_corners_avg: float | None = Field(default=None, ge=0, le=30)
+    away_corners_avg: float | None = Field(default=None, ge=0, le=30)
     home_cards_avg: float | None = Field(default=None, ge=0, le=15)
     away_cards_avg: float | None = Field(default=None, ge=0, le=15)
     home_shots_on_target_avg: float | None = Field(default=None, ge=0, le=30)
@@ -708,6 +712,42 @@ def normalizar_partido_en_vivo(partido, league_name=None, league_id=None):
         "home_score": home_score, "away_score": away_score,
         "league_name": liga_nombre or "Competición no disponible",
         "league_id": league_id, "stage": partido.get("stage") or partido.get("round") or ""
+    }
+
+
+def normalizar_partido_fecha(partido):
+    """Normaliza un encuentro de cualquier estado para el calendario por fecha."""
+    if not isinstance(partido, dict):
+        return None
+    local = partido.get("home_team") or partido.get("home") or partido.get("local") or partido.get("home_name")
+    visitante = partido.get("away_team") or partido.get("away") or partido.get("visitor") or partido.get("away_name")
+    local, visitante = nombre_equipo(local), nombre_equipo(visitante)
+    if not local or not visitante:
+        return None
+    home_score, away_score = partido.get("home_score"), partido.get("away_score")
+    if isinstance(home_score, dict):
+        home_score = home_score.get("current") if home_score.get("current") is not None else home_score.get("total")
+    if isinstance(away_score, dict):
+        away_score = away_score.get("current") if away_score.get("current") is not None else away_score.get("total")
+    liga = partido.get("league") or partido.get("competition") or {}
+    if isinstance(liga, dict):
+        liga_nombre = liga.get("name") or partido.get("league_name")
+        league_id = liga.get("id") or partido.get("league_id")
+        pais = liga.get("country") or partido.get("country")
+    else:
+        liga_nombre = partido.get("league_name") or str(liga)
+        league_id = partido.get("league_id")
+        pais = partido.get("country")
+    fecha = partido.get("datetime") or partido.get("date") or partido.get("fixture_date")
+    return {
+        "id": partido.get("id") or partido.get("fixture_id"),
+        "date": fecha, "datetime": fecha,
+        "status": str(partido.get("status") or partido.get("fixture_status") or "NS").upper(),
+        "home_team": str(local), "away_team": str(visitante),
+        "home_score": home_score, "away_score": away_score,
+        "league_name": liga_nombre or "Competición no disponible",
+        "league_id": league_id, "country": pais or "Internacional",
+        "stage": partido.get("stage") or partido.get("round") or ""
     }
 
 
@@ -839,6 +879,36 @@ def obtener_partidos_en_vivo():
     }
 
 
+@app.get("/api/fixtures/date/{fecha}")
+def obtener_partidos_por_fecha(fecha: str):
+    try:
+        fecha_validada = datetime.strptime(fecha, "%Y-%m-%d").date().isoformat()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Fecha no válida. Usa el formato AAAA-MM-DD.")
+    result = consultar_sportapi(f"/fixtures/date/{fecha_validada}", timeout=25, cache_seconds=180)
+    if not result.get("success"):
+        raise HTTPException(status_code=502, detail="SportAPI no pudo consultar los partidos de la fecha seleccionada.")
+    origen = result.get("data")
+    if isinstance(origen, dict):
+        partidos = origen.get("fixtures") or origen.get("matches") or origen.get("results") or []
+    elif isinstance(origen, list):
+        partidos = origen
+    else:
+        partidos = result.get("fixtures") or result.get("matches") or result.get("results") or []
+    normalizados = []
+    for partido in partidos:
+        item = normalizar_partido_fecha(partido)
+        if item:
+            # Evita mezclar encuentros de otras fechas si el proveedor devuelve datos adicionales.
+            raw_fecha = str(item.get("datetime") or "")
+            if raw_fecha[:10] == fecha_validada:
+                normalizados.append(item)
+    normalizados.sort(key=lambda x: (str(x.get("league_name") or ""), str(x.get("datetime") or "")))
+    return {"success": True, "date": fecha_validada, "timezone": "America/Bogota",
+            "total": len(normalizados), "matches": normalizados,
+            "message": "Partidos de la fecha consultados." if normalizados else "No hay partidos programados para esta fecha."}
+
+
 # --------------------------------------------------
 # ÚLTIMOS 12 PARTIDOS
 # --------------------------------------------------
@@ -897,39 +967,10 @@ def obtener_ultimos_partidos(slug: str):
 @app.get("/api/team/{slug}/last12")
 def team_last12(slug: str):
     resultado = obtener_ultimos_partidos(slug)
-    forma = []
-    victorias = empates = derrotas = goles_favor = goles_contra = 0
-    for partido in resultado["matches"]:
-        es_local = str(partido.get("home_slug", "")).lower() == slug.lower()
-        gf = partido.get("home_score") if es_local else partido.get("away_score")
-        gc = partido.get("away_score") if es_local else partido.get("home_score")
-        if gf is None or gc is None:
-            continue
-        gf, gc = int(gf), int(gc)
-        goles_favor += gf
-        goles_contra += gc
-        if gf > gc:
-            resultado_partido = "W"
-            victorias += 1
-        elif gf == gc:
-            resultado_partido = "D"
-            empates += 1
-        else:
-            resultado_partido = "L"
-            derrotas += 1
-        rival = partido.get("away_team") if es_local else partido.get("home_team")
-        fecha = partido.get("date") or partido.get("datetime") or ""
-        forma.append({"result": resultado_partido, "goals_for": gf, "goals_against": gc,
-                      "opponent": rival or "Rival", "date": fecha,
-                      "home_away": "Local" if es_local else "Visitante"})
-    muestra = len(forma) or 1
     return {
-        "team": resultado["team"], "matches_found": len(forma),
-        "requested_matches": 12, "matches": resultado["matches"], "form": forma,
-        "summary": {"wins": victorias, "draws": empates, "losses": derrotas,
-                    "goals_for_avg": round(goles_favor / muestra, 2),
-                    "goals_against_avg": round(goles_contra / muestra, 2)},
-        "message": "Forma y resultados calculados con los últimos partidos terminados disponibles."
+        "team": resultado["team"], "matches_found": resultado["matches_found"],
+        "requested_matches": 12, "matches": resultado["matches"],
+        "message": "Últimos partidos terminados disponibles."
     }
 
 
@@ -1018,7 +1059,7 @@ def test_sportapi():
 def fixture_stats(fixture_id: int, user=Depends(require_premium_user)):
     if fixture_id <= 0:
         raise HTTPException(status_code=400, detail="ID de partido no válido.")
-    result = consultar_sportapi(f"/fixtures/{fixture_id}/stats", cache_seconds=LIVE_CACHE_SECONDS)
+    result = consultar_sportapi(f"/fixtures/{fixture_id}/stats", cache_seconds=86400)
     if not result.get("success"):
         raise HTTPException(status_code=404, detail="No hay estadísticas disponibles.")
     return result
@@ -1066,6 +1107,7 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
                 "goals_for": round(goles_favor / cantidad, 2),
                 "goals_against": round(goles_contra / cantidad, 2)
             },
+            "corners": None,
             "message": "Análisis básico FREE calculado con los últimos partidos terminados disponibles."
         }
     campos = ["shots", "shots_on_target", "shots_off_target", "fouls", "total_passes",
@@ -1139,7 +1181,7 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
         "team": resultado["team"], "matches_found": cantidad, "requested_matches": 12,
         "premium_access": premium_access,
         "stats_matches_found": partidos_con_estadisticas, "events_matches_found": partidos_con_eventos,
-        "averages": promedios,
+        "averages": promedios, "corners": None,
         "message": f"Promedios calculados con los últimos {cantidad} partidos terminados disponibles. Las estadísticas se promedian sobre los encuentros que tienen datos disponibles."
     }
 
@@ -1250,6 +1292,8 @@ def analyze(data: MatchInput, user=Depends(get_current_user)):
     def ev(prob, odds):
         return round((prob * odds - 1) * 100, 2) if odds else None
 
+    home_corners = data.home_corners_avg if data.home_corners_avg is not None else data.home_corners
+    away_corners = data.away_corners_avg if data.away_corners_avg is not None else data.away_corners
     home_cards = data.home_cards_avg if data.home_cards_avg is not None else data.home_cards
     away_cards = data.away_cards_avg if data.away_cards_avg is not None else data.away_cards
     home_shots = data.home_shots_on_target_avg if data.home_shots_on_target_avg is not None else data.home_shots_on_target
@@ -1267,6 +1311,7 @@ def analyze(data: MatchInput, user=Depends(get_current_user)):
             "over_1_5": round(over["1.5"] * 100, 1), "over_2_5": round(over["2.5"] * 100, 1),
             "over_3_5": round(over["3.5"] * 100, 1), "btts": round(btts * 100, 1)
         },
+        "corners": {"home": home_corners, "away": away_corners, "total": home_corners + away_corners},
         "cards": {"home": home_cards, "away": away_cards, "total": home_cards + away_cards},
         "shots_on_target": {"home": home_shots, "away": away_shots, "total": home_shots + away_shots},
         "fouls": {"home": home_fouls, "away": away_fouls, "total": fouls_total},
@@ -1281,12 +1326,12 @@ def analyze(data: MatchInput, user=Depends(get_current_user)):
             "date": datetime.now(TIMEZONE).date().isoformat(),
             "timezone": "America/Bogota"
         },
-        "note": "Goles estimados con Poisson. El análisis avanzado prioriza remates totales, tiros a puerta, faltas y tarjetas cuando SportAPI dispone de esos datos."
+        "note": "Goles estimados con Poisson. Las faltas se muestran cuando hay promedios disponibles de SportAPI. Corners, tarjetas y tiros a puerta utilizan los valores recibidos."
     }
     if not premium_access:
         # El servidor no entrega métricas premium ni EV a cuentas FREE,
         # aunque intenten enviar manualmente valores avanzados al endpoint.
-        for campo_premium in ("cards", "shots_on_target", "fouls", "ev"):
+        for campo_premium in ("corners", "cards", "shots_on_target", "fouls", "ev"):
             response_data.pop(campo_premium, None)
         response_data["premium_locked"] = True
         response_data["premium_message"] = "Las estadísticas avanzadas, remates por jugador y análisis EV son exclusivos de PREMIUM."
