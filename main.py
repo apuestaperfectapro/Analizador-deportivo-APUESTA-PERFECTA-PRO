@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.6"
+APP_VERSION = "0.6.7"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -38,6 +38,31 @@ app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 # --------------------------------------------------
 
 CACHE = {}
+# Métricas locales de diagnóstico: no generan consultas adicionales a SportAPI
+# ni escrituras extra en Redis. Se reinician cuando Render reinicia el proceso.
+CACHE_METRICS = {
+    "local_hits": 0,
+    "redis_hits": 0,
+    "misses": 0,
+    "expired_local": 0,
+    "sportapi_requests": 0,
+    "redis_read_errors": 0,
+    "redis_write_ok": 0,
+    "redis_write_errors": 0,
+    "lock_waits": 0,
+    "by_path": {}
+}
+
+
+def cache_metric(name, path=None):
+    CACHE_METRICS[name] = CACHE_METRICS.get(name, 0) + 1
+    if path:
+        by_path = CACHE_METRICS["by_path"]
+        if path not in by_path and len(by_path) >= 30:
+            path = "otros"
+        by_path[path] = by_path.get(path, 0) + 1
+
+
 # Política central de caché compartida en Upstash Redis.
 # El caché histórico dura 48 horas para evitar repetir consultas de equipos
 # y estadísticas ya descargadas. El calendario se refresca cada 6 horas.
@@ -132,31 +157,45 @@ def cache_decode(value):
 
 
 def cache_get(key, max_age=CACHE_SECONDS):
+    global REDIS_LAST_ERROR
     item = CACHE.get(key)
     if item:
         if time.time() - item["time"] <= max_age:
+            cache_metric("local_hits")
             return item["data"]
         CACHE.pop(key, None)
+        cache_metric("expired_local")
+
     remoto = redis_command(["GET", REDIS_PREFIX + "cache:" + key])
+    if REDIS_LAST_ERROR is not None:
+        cache_metric("redis_read_errors")
+        return None
     if remoto is not None:
         data = cache_decode(remoto)
         if data is not None:
             CACHE[key] = {"time": time.time(), "data": data}
+            cache_metric("redis_hits")
             return data
+    cache_metric("misses")
     return None
 
 
 def cache_set(key, data, ttl=CACHE_SECONDS):
+    global REDIS_LAST_ERROR
     CACHE[key] = {"time": time.time(), "data": data}
     if ttl <= 0:
         return
     try:
-        redis_command([
+        result = redis_command([
             "SET", REDIS_PREFIX + "cache:" + key,
             cache_encode(data), "EX", int(ttl)
         ])
+        if REDIS_LAST_ERROR is not None or result != "OK":
+            cache_metric("redis_write_errors")
+        else:
+            cache_metric("redis_write_ok")
     except Exception:
-        pass
+        cache_metric("redis_write_errors")
 
 
 # --------------------------------------------------
@@ -463,6 +502,36 @@ def logout(response: Response):
     return {"success": True, "message": "Sesión cerrada."}
 
 
+@app.get("/api/admin/cache-stats")
+def admin_cache_stats(admin=Depends(get_current_user)):
+    """Diagnóstico de caché sin llamar a SportAPI ni modificar claves de Redis."""
+    if not is_admin_user(admin):
+        raise HTTPException(status_code=403, detail="Acceso exclusivo del administrador.")
+    hits = CACHE_METRICS["local_hits"] + CACHE_METRICS["redis_hits"]
+    misses = CACHE_METRICS["misses"]
+    total = hits + misses
+    hit_rate = round((hits / total) * 100, 2) if total else 0.0
+    return {
+        "success": True,
+        "diagnostic_scope": "proceso_actual_de_render",
+        "note": "Los contadores son locales al proceso y se reinician al reiniciar o desplegar Render.",
+        "cache_ttl_seconds": {
+            "equipos_historicos": TEAM_CACHE_SECONDS,
+            "estadisticas_partidos": FIXTURE_HISTORY_CACHE_SECONDS,
+            "calendario": CALENDAR_CACHE_SECONDS,
+            "ligas_clasificaciones": LEAGUE_CACHE_SECONDS,
+            "jugadores": 86400
+        },
+        "metrics": {
+            **CACHE_METRICS,
+            "hits_total": hits,
+            "lookups_total": total,
+            "hit_rate_percent": hit_rate
+        },
+        "redis_last_error": REDIS_LAST_ERROR
+    }
+
+
 @app.get("/api/admin/users")
 def admin_list_users(admin=Depends(get_current_user)):
     """Lista cuentas y uso diario. Solo la cuenta administradora puede consultar."""
@@ -678,6 +747,7 @@ def consultar_sportapi(path: str, timeout: int = 25, cache_seconds: int | None =
     if REDIS_LAST_ERROR is not None:
         raise HTTPException(status_code=503, detail="No se pudo verificar el bloqueo del caché. Consulta pausada para evitar duplicados.")
     if acquired != "OK":
+        cache_metric("lock_waits")
         # Otra solicitud está llenando esta misma clave. Esperar su resultado.
         limite = time.time() + 8
         while time.time() < limite:
@@ -700,6 +770,7 @@ def consultar_sportapi(path: str, timeout: int = 25, cache_seconds: int | None =
             raise HTTPException(status_code=500, detail="Falta configurar SPORTAPI_KEY en Render.")
         req = URLRequest(f"https://sportapi.ai/api{path}", headers={"X-Api-Key": key})
         try:
+            cache_metric("sportapi_requests", path)
             with urlopen(req, timeout=timeout) as response:
                 result = json.loads(response.read().decode("utf-8"))
                 cache_set(cache_key, result, cache_seconds)
