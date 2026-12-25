@@ -78,7 +78,7 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
 <body>
 <div class="container">
 <header><div class="logo"><img src="/static/apuesta-perfecta-logo(1).webp" alt="Escudo Apuesta Perfecta"></div><h1>APUESTA PERFECTA PRO</h1>
-<div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO · VERSIÓN 0.6.20</div><div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div></header>
+<div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO · VERSIÓN 0.6.21</div><div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div></header>
 
 
 
@@ -105,11 +105,13 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
   </div>
   <div id="fichaMarcador" class="match-title"></div>
   <div class="detail-tabs">
-    <button type="button" class="detail-tab active" data-tab="local" onclick="mostrarFichaTab('local')">🏠 LOCAL EN CASA</button>
+    <button type="button" class="detail-tab active" data-tab="general" onclick="mostrarFichaTab('general')">📊 GENERAL</button>
+    <button type="button" class="detail-tab" data-tab="local" onclick="mostrarFichaTab('local')">🏠 LOCAL EN CASA</button>
     <button type="button" class="detail-tab" data-tab="visitante" onclick="mostrarFichaTab('visitante')">✈️ VISITANTE FUERA</button>
     <button type="button" class="detail-tab" data-tab="tabla" onclick="mostrarFichaTab('tabla')">🏆 CLASIFICACIÓN</button>
   </div>
-  <div id="fichaLocal" class="detail-pane"><p class="note">Consultando últimos partidos en casa...</p></div>
+  <div id="fichaGeneral" class="detail-pane"><p class="note">Consultando últimos 12 partidos generales...</p></div>
+  <div id="fichaLocal" class="detail-pane" style="display:none"><p class="note">Consultando últimos partidos en casa...</p></div>
   <div id="fichaVisitante" class="detail-pane" style="display:none"><p class="note">Consultando últimos partidos fuera...</p></div>
   <div id="fichaTabla" class="detail-pane" style="display:none"><p class="note">Consultando clasificación...</p></div>
 </div>
@@ -167,7 +169,7 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
   </div>
   <p class="note" id="adminPanelMessage" role="status"></p>
 </div>
-<div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.6.20<br>Backend esperado: versión 0.6.2<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
+<div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.6.21<br>Backend esperado: versión 0.6.2<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
 
 <footer>APUESTA PERFECTA PRO · ANÁLISIS ESTADÍSTICO DEPORTIVO<br>Las probabilidades son estimaciones matemáticas, no garantías.</footer></div>
 <nav class="bottom-nav" aria-label="Navegación principal"><button class="nav-btn active" data-page="inicio" onclick="irPagina('inicio')"><span class="ico">🏠</span>Inicio</button><button class="nav-btn" data-page="jugadores" onclick="irPagina('jugadores')"><span class="ico">🎯</span>Jugadores</button><button class="nav-btn" data-page="combinadas" onclick="irPagina('combinadas')"><span class="ico">🧩</span>Combinadas</button><button class="nav-btn" data-page="envivo" onclick="irPagina('envivo')"><span class="ico">🔴</span>En vivo</button><button class="nav-btn" data-page="proximos" onclick="irPagina('proximos')"><span class="ico">📅</span>Próximos</button><button class="nav-btn" data-page="ajustes" onclick="irPagina('ajustes')"><span class="ico">⚙️</span>Ajustes</button></nav>
@@ -243,7 +245,7 @@ function seleccionarPartidoCalendario(i){const p=partidosFecha[i];if(!p)return;p
 
 let fichaCache={};
 function cerrarFichaPartido(){const p=document.getElementById("panelFichaPartido");if(p)p.style.display="none";}
-function mostrarFichaTab(tab){document.querySelectorAll("#panelFichaPartido .detail-tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));["local","visitante","tabla"].forEach(k=>{const e=document.getElementById("ficha"+k.charAt(0).toUpperCase()+k.slice(1));if(e)e.style.display=k===tab?"block":"none";});}
+function mostrarFichaTab(tab){document.querySelectorAll("#panelFichaPartido .detail-tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));["general","local","visitante","tabla"].forEach(k=>{const e=document.getElementById("ficha"+k.charAt(0).toUpperCase()+k.slice(1));if(e)e.style.display=k===tab?"block":"none";});}
 function fechaCortaFicha(v){if(!v)return "—";const d=new Date(v);return Number.isNaN(d.getTime())?String(v).slice(0,10):d.toLocaleDateString("es-CO",{day:"2-digit",month:"2-digit"});}
 function datosFormaFicha(nombre,d){
  const ms=Array.isArray(d?.matches)?d.matches.slice(0,12):[];
@@ -271,25 +273,46 @@ function pintarFormaFicha(nombre,d,condicion){
  const n=d?.matches_counted||ms.length;
  return `<div class="detail-team-form"><div class="detail-team-head"><span>${escapar(nombre)}</span><span class="note">${n}/12 partidos ${condicion==="home"?"en casa":"fuera"}</span></div><div class="detail-form-summary"><div>Ganados<b>${resumen.wins??"—"}</b></div><div>Empatados<b>${resumen.draws??"—"}</b></div><div>Perdidos<b>${resumen.losses??"—"}</b></div><div>GF / GC<b>${goles.for??"—"}/${goles.against??"—"}</b></div></div>${filas||'<p class="note">No hay resultados finalizados disponibles para esta condición.</p>'}${n<12?`<p class="note">SportAPI solo devolvió ${n} partidos disponibles en esta condición. No se completaron datos inventados.</p>`:""}</div>`;
 }
+function pintarFormaGeneral(nombre,d){
+ if(d?.error)return `<div class="detail-team-form"><div class="detail-team-head">${escapar(nombre)}</div><p class="note">${escapar(d.error)}</p></div>`;
+ const ms=Array.isArray(d?.matches)?d.matches.slice(0,12):[];
+ const slug=crearSlug(nombre);
+ const forma=ms.map(m=>{
+   const local=String(m.home_team||"").trim().toLowerCase()===String(nombre).trim().toLowerCase()||String(m.home_slug||"").toLowerCase()===slug;
+   const gf=numero(local?m.home_score:m.away_score),gc=numero(local?m.away_score:m.home_score);
+   if(gf===null||gc===null)return null;
+   const resultado=gf>gc?"W":gf<gc?"L":"D";
+   return {date:m.date||m.datetime,opponent:local?(m.away_team||"Rival"):(m.home_team||"Rival"),venue:local?"L":"V",gf,gc,resultado};
+ }).filter(Boolean);
+ const wins=forma.filter(x=>x.resultado==="W").length,draws=forma.filter(x=>x.resultado==="D").length,losses=forma.filter(x=>x.resultado==="L").length;
+ const avg=k=>forma.length?(forma.reduce((a,x)=>a+x[k],0)/forma.length).toFixed(2):"—";
+ const filas=forma.map(x=>`<div class="detail-match-row"><span class="detail-match-date">${escapar(fechaCortaFicha(x.date))}</span><span>${escapar(x.opponent)} <small>(${x.venue})</small> <span class="detail-result ${x.resultado}">${x.resultado==="W"?"G":x.resultado==="D"?"E":"P"}</span></span><span class="detail-match-score">${x.gf} - ${x.gc}</span></div>`).join("");
+ return `<div class="detail-team-form"><div class="detail-team-head"><span>${escapar(nombre)}</span><span class="note">${forma.length}/12 partidos · local y visitante</span></div><div class="detail-form-summary"><div>Ganados<b>${wins}</b></div><div>Empatados<b>${draws}</b></div><div>Perdidos<b>${losses}</b></div><div>GF / GC<b>${avg("gf")}/${avg("gc")}</b></div></div>${filas||'<p class="note">No hay resultados generales disponibles para este equipo.</p>'}${forma.length<12?`<p class="note">SportAPI solo devolvió ${forma.length} partidos válidos. No se completaron datos inventados.</p>`:""}</div>`;
+}
+
 async function abrirFichaPartido(p){
  const panel=document.getElementById("panelFichaPartido");if(!panel||!p)return;
  panel.style.display="block";
  document.getElementById("fichaSubtitulo").textContent=(p.league_name||ligaActivaNombre||"Competición")+" · "+formatoFechaPartido(p);
  document.getElementById("fichaMarcador").innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><span>${escapar(p.home_team)}</span><b>${p.home_score!=null&&p.away_score!=null?escapar(p.home_score)+" - "+escapar(p.away_score):"VS"}</b><span>${escapar(p.away_team)}</span></div>`;
+ document.getElementById("fichaGeneral").innerHTML='<p class="note">Consultando los últimos 12 partidos generales de ambos equipos...</p>';
  document.getElementById("fichaLocal").innerHTML='<p class="note">Consultando los últimos 12 partidos del local en casa...</p>';
  document.getElementById("fichaVisitante").innerHTML='<p class="note">Consultando los últimos 12 partidos del visitante fuera...</p>';
  document.getElementById("fichaTabla").innerHTML='<p class="note">Consultando clasificación de la competición...</p>';
- mostrarFichaTab("local");
+ mostrarFichaTab("general");
  panel.scrollIntoView({behavior:"smooth",block:"start"});
  const leagueId=p.league_id||ligaActivaId;
  const key=String(leagueId||"")+"|"+crearSlug(p.home_team)+"|"+crearSlug(p.away_team);
- if(fichaCache[key]){const c=fichaCache[key];document.getElementById("fichaLocal").innerHTML=c.local;document.getElementById("fichaVisitante").innerHTML=c.visitante;document.getElementById("fichaTabla").innerHTML=c.tabla;return;}
+ if(fichaCache[key]){const c=fichaCache[key];document.getElementById("fichaGeneral").innerHTML=c.general;document.getElementById("fichaLocal").innerHTML=c.local;document.getElementById("fichaVisitante").innerHTML=c.visitante;document.getElementById("fichaTabla").innerHTML=c.tabla;return;}
  try{
-  const [rh,ra,rt]=await Promise.all([
+  const [rgh,rga,rh,ra,rt]=await Promise.all([
+   fetchConTiempo(API+"/api/team/"+encodeURIComponent(crearSlug(p.home_team))+"/last12",{},30000).then(r=>leerJSON(r,"No se pudieron consultar los últimos partidos generales de "+p.home_team)).catch(e=>({error:e.message,matches:[]})),
+   fetchConTiempo(API+"/api/team/"+encodeURIComponent(crearSlug(p.away_team))+"/last12",{},30000).then(r=>leerJSON(r,"No se pudieron consultar los últimos partidos generales de "+p.away_team)).catch(e=>({error:e.message,matches:[]})),
    fetchConTiempo(API+"/api/team/"+encodeURIComponent(crearSlug(p.home_team))+"/last12-venue/home",{},30000).then(r=>leerJSON(r,"No se pudieron consultar los últimos partidos en casa de "+p.home_team)),
    fetchConTiempo(API+"/api/team/"+encodeURIComponent(crearSlug(p.away_team))+"/last12-venue/away",{},30000).then(r=>leerJSON(r,"No se pudieron consultar los últimos partidos fuera de "+p.away_team)),
    leagueId?fetchConTiempo(API+"/api/leagues/"+encodeURIComponent(leagueId)+"/standings",{},25000).then(r=>leerJSON(r,"No se pudo consultar la clasificación.")):Promise.resolve(null)
   ]);
+  const general=`${pintarFormaGeneral(p.home_team,rgh)}${pintarFormaGeneral(p.away_team,rga)}`;
   const local=pintarFormaFicha(p.home_team,rh,"home");
   const visitante=pintarFormaFicha(p.away_team,ra,"away");
   let tabla='<p class="note">Esta competición no tiene clasificación disponible.</p>';
@@ -298,11 +321,13 @@ async function abrirFichaPartido(p){
    const filas=rt.data.map(x=>{const t=x.team||{},highlight=norm(t.name)===norm(p.home_team)||norm(t.name)===norm(p.away_team);return `<tr class="${highlight?"highlight":""}"><td>${escapar(x.position??"—")}</td><td>${escapar(t.name||"Equipo")}</td><td>${escapar(x.played??"—")}</td><td>${escapar(x.won??"—")}</td><td>${escapar(x.draw??"—")}</td><td>${escapar(x.lost??"—")}</td><td>${escapar(x.goal_difference??"—")}</td><td>${escapar(x.points??"—")}</td></tr>`;}).join("");
    tabla=`<div class="match-title">${escapar(rt.league?.name||p.league_name||"Clasificación")}</div><p class="note">Los dos equipos del partido aparecen resaltados.</p><div class="detail-table-wrap"><table class="detail-table"><thead><tr><th>POS</th><th>EQUIPO</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>PTS</th></tr></thead><tbody>${filas}</tbody></table></div>`;
   }
-  fichaCache[key]={local,visitante,tabla};
+  fichaCache[key]={general,local,visitante,tabla};
+  document.getElementById("fichaGeneral").innerHTML=general;
   document.getElementById("fichaLocal").innerHTML=local;
   document.getElementById("fichaVisitante").innerHTML=visitante;
   document.getElementById("fichaTabla").innerHTML=tabla;
  }catch(e){
+  document.getElementById("fichaGeneral").innerHTML=`<div class="error">${escapar(e.message)}</div>`;
   document.getElementById("fichaLocal").innerHTML=`<div class="error">${escapar(e.message)}</div>`;
   document.getElementById("fichaVisitante").innerHTML=`<div class="error">${escapar(e.message)}</div>`;
   document.getElementById("fichaTabla").innerHTML='<p class="note">No se pudo cargar la clasificación.</p>';
