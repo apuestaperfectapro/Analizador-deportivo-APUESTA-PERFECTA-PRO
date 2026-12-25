@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.9"
+APP_VERSION = "0.6.10"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -921,28 +921,71 @@ def obtener_equipos_liga(league_id: int):
 def obtener_escudo_equipo(team_id: int):
     if team_id <= 0:
         raise HTTPException(status_code=400, detail="ID de equipo no válido.")
+
     cache_key = f"team_logo:{team_id}"
-    cached = cache_get(cache_key, 86400)
-    if cached is not None:
-        image_bytes, content_type = cached
-    else:
-        key = os.getenv("SPORTAPI_KEY")
-        if not key:
-            raise HTTPException(status_code=500, detail="Falta configurar SPORTAPI_KEY en Render.")
-        req = URLRequest(f"https://sportapi.ai/api/teams/{team_id}/logo", headers={"X-Api-Key": key})
-        try:
-            with urlopen(req, timeout=20) as response:
-                image_bytes = response.read()
-                content_type = response.headers.get("Content-Type", "image/png").split(";")[0]
-                if not content_type.startswith("image/"):
-                    raise HTTPException(status_code=502, detail="SportAPI no devolvió una imagen válida.")
-                cache_set(cache_key, (image_bytes, content_type), 86400)
-        except HTTPError as error:
-            if error.code == 429:
-                raise HTTPException(status_code=429, detail="Límite de consultas de SportAPI alcanzado.")
-            raise HTTPException(status_code=error.code, detail="No se pudo obtener el escudo del equipo.")
-        except (URLError, TimeoutError):
-            raise HTTPException(status_code=502, detail="No se pudo conectar con SportAPI.")
+    cache_seconds = 86400
+    sportapi_path = f"/teams/{team_id}/logo"
+    cached = cache_get(cache_key, cache_seconds)
+
+    if cached is None:
+        # Bloqueo compartido: evita que varios usuarios descarguen el mismo
+        # escudo simultáneamente cuando la clave aún no existe en Redis.
+        if REDIS_LAST_ERROR is not None:
+            raise HTTPException(status_code=503, detail="El caché compartido no responde. Se pausó la consulta para proteger el límite de SportAPI.")
+
+        lock_key = REDIS_PREFIX + "lock:" + hashlib.sha256(cache_key.encode("utf-8")).hexdigest()
+        lock_token = secrets.token_urlsafe(18)
+        acquired = redis_command(["SET", lock_key, lock_token, "NX", "EX", 45])
+        if REDIS_LAST_ERROR is not None:
+            raise HTTPException(status_code=503, detail="No se pudo verificar el bloqueo del caché. Consulta pausada para evitar duplicados.")
+
+        if acquired != "OK":
+            cache_metric("lock_waits")
+            limite = time.time() + 8
+            while time.time() < limite:
+                time.sleep(0.25)
+                cached = cache_get(cache_key, cache_seconds)
+                if cached is not None:
+                    break
+                if REDIS_LAST_ERROR is not None:
+                    break
+            if cached is None:
+                raise HTTPException(status_code=503, detail="Este escudo se está consultando en otra solicitud. Intenta nuevamente en unos segundos.")
+        else:
+            try:
+                # Revalidar después de adquirir el bloqueo.
+                cached = cache_get(cache_key, cache_seconds)
+                if cached is None:
+                    key = os.getenv("SPORTAPI_KEY")
+                    if not key:
+                        raise HTTPException(status_code=500, detail="Falta configurar SPORTAPI_KEY en Render.")
+                    req = URLRequest(
+                        f"https://sportapi.ai/api{sportapi_path}",
+                        headers={"X-Api-Key": key}
+                    )
+                    try:
+                        # Contar únicamente la llamada saliente real a SportAPI.
+                        cache_metric("sportapi_requests", sportapi_path)
+                        with urlopen(req, timeout=20) as response:
+                            image_bytes = response.read()
+                            content_type = response.headers.get("Content-Type", "image/png").split(";")[0]
+                            if not content_type.startswith("image/"):
+                                raise HTTPException(status_code=502, detail="SportAPI no devolvió una imagen válida.")
+                            cache_set(cache_key, (image_bytes, content_type), cache_seconds)
+                            if REDIS_LAST_ERROR is not None:
+                                print(f"UPSTASH_LOGO_CACHE_WRITE_ERROR: {REDIS_LAST_ERROR}")
+                            cached = (image_bytes, content_type)
+                    except HTTPError as error:
+                        if error.code == 429:
+                            raise HTTPException(status_code=429, detail="Límite de consultas de SportAPI alcanzado.")
+                        raise HTTPException(status_code=error.code, detail="No se pudo obtener el escudo del equipo.")
+                    except (URLError, TimeoutError):
+                        raise HTTPException(status_code=502, detail="No se pudo conectar con SportAPI.")
+            finally:
+                # Liberar solo si el bloqueo todavía pertenece a esta solicitud.
+                redis_command(["EVAL", "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", "1", lock_key, lock_token])
+
+    image_bytes, content_type = cached
     return Response(content=image_bytes, media_type=content_type, headers={"Cache-Control": "public, max-age=86400"})
 
 
