@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.5"
+APP_VERSION = "0.6.6"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -667,21 +667,54 @@ def consultar_sportapi(path: str, timeout: int = 25, cache_seconds: int | None =
     cached = cache_get(cache_key, cache_seconds)
     if cached is not None:
         return cached
-    key = os.getenv("SPORTAPI_KEY")
-    if not key:
-        raise HTTPException(status_code=500, detail="Falta configurar SPORTAPI_KEY en Render.")
-    req = URLRequest(f"https://sportapi.ai/api{path}", headers={"X-Api-Key": key})
+    # Si Redis falla, no saltamos directamente a SportAPI: eso convertiría
+    # una caída del caché en una ráfaga de consultas facturables.
+    if REDIS_LAST_ERROR is not None:
+        raise HTTPException(status_code=503, detail="El caché compartido no responde. Se pausó la consulta para proteger el límite de SportAPI.")
+
+    lock_key = REDIS_PREFIX + "lock:" + hashlib.sha256(cache_key.encode("utf-8")).hexdigest()
+    lock_token = secrets.token_urlsafe(18)
+    acquired = redis_command(["SET", lock_key, lock_token, "NX", "EX", 45])
+    if REDIS_LAST_ERROR is not None:
+        raise HTTPException(status_code=503, detail="No se pudo verificar el bloqueo del caché. Consulta pausada para evitar duplicados.")
+    if acquired != "OK":
+        # Otra solicitud está llenando esta misma clave. Esperar su resultado.
+        limite = time.time() + 8
+        while time.time() < limite:
+            time.sleep(0.25)
+            cached = cache_get(cache_key, cache_seconds)
+            if cached is not None:
+                return cached
+            if REDIS_LAST_ERROR is not None:
+                break
+        raise HTTPException(status_code=503, detail="Esta estadística se está consultando en otra solicitud. Intenta nuevamente en unos segundos.")
+
     try:
-        with urlopen(req, timeout=timeout) as response:
-            result = json.loads(response.read().decode("utf-8"))
-            cache_set(cache_key, result, cache_seconds)
-            return result
-    except HTTPError as error:
-        if error.code == 429:
-            raise HTTPException(status_code=429, detail="Límite de consultas de SportAPI alcanzado. Intenta más tarde.")
-        raise HTTPException(status_code=error.code, detail="SportAPI rechazó la consulta.")
-    except (URLError, TimeoutError):
-        raise HTTPException(status_code=502, detail="No se pudo conectar con SportAPI.")
+        # Revalidar después de tomar el bloqueo por si otra petición terminó
+        # justo antes de adquirirlo.
+        cached = cache_get(cache_key, cache_seconds)
+        if cached is not None:
+            return cached
+        key = os.getenv("SPORTAPI_KEY")
+        if not key:
+            raise HTTPException(status_code=500, detail="Falta configurar SPORTAPI_KEY en Render.")
+        req = URLRequest(f"https://sportapi.ai/api{path}", headers={"X-Api-Key": key})
+        try:
+            with urlopen(req, timeout=timeout) as response:
+                result = json.loads(response.read().decode("utf-8"))
+                cache_set(cache_key, result, cache_seconds)
+                if REDIS_LAST_ERROR is not None:
+                    print(f"UPSTASH_CACHE_WRITE_ERROR: {REDIS_LAST_ERROR}")
+                return result
+        except HTTPError as error:
+            if error.code == 429:
+                raise HTTPException(status_code=429, detail="Límite de consultas de SportAPI alcanzado. Intenta más tarde.")
+            raise HTTPException(status_code=error.code, detail="SportAPI rechazó la consulta.")
+        except (URLError, TimeoutError):
+            raise HTTPException(status_code=502, detail="No se pudo conectar con SportAPI.")
+    finally:
+        # Liberar solo si el bloqueo todavía pertenece a esta solicitud.
+        redis_command(["EVAL", "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", "1", lock_key, lock_token])
 
 
 def equipo_slug_valido(slug: str) -> str:
@@ -1194,6 +1227,10 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
     cantidades.update({"red_cards": 0, "assists": 0})
     goles_favor = goles_contra = 0
     partidos_con_estadisticas = partidos_con_eventos = 0
+    # PREMIUM: conservar los últimos 12 para forma y goles, pero consultar
+    # estadísticas avanzadas solo en los 5 encuentros más recientes.
+    # Los eventos se omiten: cada llamada adicional elevaba mucho el consumo.
+    partidos_para_estadisticas = ultimos[:5]
     for partido in ultimos:
         home_slug, away_slug = str(partido.get("home_slug", "")).lower(), str(partido.get("away_slug", "")).lower()
         local, visitante = home_slug == slug, away_slug == slug
@@ -1207,10 +1244,13 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
             goles_favor += float(partido["away_score"])
             goles_contra += float(partido["home_score"])
         fixture_id = partido.get("id")
-        if not fixture_id:
+        if not fixture_id or partido not in partidos_para_estadisticas:
             continue
         try:
-            estadisticas = consultar_sportapi(f"/fixtures/{fixture_id}/stats", cache_seconds=FIXTURE_HISTORY_CACHE_SECONDS)
+            estadisticas = consultar_sportapi(
+                f"/fixtures/{fixture_id}/stats",
+                cache_seconds=FIXTURE_HISTORY_CACHE_SECONDS
+            )
             if estadisticas.get("success") and estadisticas.get("available"):
                 valores = estadisticas.get("data", {}).get(lado, {})
                 if isinstance(valores, dict) and valores:
@@ -1223,29 +1263,7 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
         except HTTPException as error:
             if error.status_code == 429:
                 raise error
-        try:
-            eventos = consultar_sportapi(f"/fixtures/{fixture_id}/events", cache_seconds=FIXTURE_HISTORY_CACHE_SECONDS)
-            if eventos.get("success"):
-                lista_eventos = eventos.get("data", [])
-                if isinstance(lista_eventos, list):
-                    partidos_con_eventos += 1
-                    rojas = asistencias = 0
-                    for evento in lista_eventos:
-                        if not isinstance(evento, dict) or evento.get("team_side") != lado:
-                            continue
-                        tipo = str(evento.get("event_type", "")).lower()
-                        extra = str(evento.get("extra_info") or "").lower()
-                        if tipo in ("red_card", "second_yellow"):
-                            rojas += 1
-                        if tipo == "assist" or "assist" in extra:
-                            asistencias += 1
-                    totales["red_cards"] += rojas
-                    cantidades["red_cards"] += 1
-                    totales["assists"] += asistencias
-                    cantidades["assists"] += 1
-        except HTTPException as error:
-            if error.status_code == 429:
-                raise error
+
     cantidad = len(ultimos)
     promedios = {
         "goals_for": round(goles_favor / cantidad, 2),
@@ -1256,9 +1274,10 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
     return {
         "team": resultado["team"], "matches_found": cantidad, "requested_matches": 12,
         "premium_access": premium_access,
-        "stats_matches_found": partidos_con_estadisticas, "events_matches_found": partidos_con_eventos,
+        "stats_matches_found": partidos_con_estadisticas, "events_matches_found": 0,
+        "advanced_stats_requested": len(partidos_para_estadisticas),
         "averages": promedios, "corners": None,
-        "message": f"Promedios calculados con los últimos {cantidad} partidos terminados disponibles. Las estadísticas se promedian sobre los encuentros que tienen datos disponibles."
+        "message": f"Forma y goles calculados con los últimos {cantidad} partidos. Las estadísticas avanzadas PREMIUM se consultan solo en los 5 más recientes para reducir solicitudes; tarjetas rojas y asistencias por eventos no se consultan."
     }
 
 
@@ -1267,10 +1286,10 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
 # --------------------------------------------------
 
 @app.get("/api/team/{slug}/shooters")
-def analizar_remates_jugadores(slug: str, limit: int = 10, user=Depends(require_premium_user)):
+def analizar_remates_jugadores(slug: str, limit: int = 5, user=Depends(require_premium_user)):
     slug = equipo_slug_valido(slug)
-    if limit < 1 or limit > 15:
-        raise HTTPException(status_code=400, detail="El límite debe estar entre 1 y 15.")
+    if limit < 1 or limit > 5:
+        raise HTTPException(status_code=400, detail="El límite PREMIUM de rematadores es de 5 jugadores para controlar el consumo de API.")
     resultado = consultar_sportapi(f"/teams/slug/{slug}")
     if not resultado.get("success"):
         raise HTTPException(status_code=404, detail="No se encontró el equipo.")
