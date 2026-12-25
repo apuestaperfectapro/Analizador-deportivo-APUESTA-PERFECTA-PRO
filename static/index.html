@@ -40,14 +40,14 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
 
 .plan-option{border:1px solid var(--border);border-radius:13px;padding:14px;margin:12px 0;background:#0b1929}.plan-premium{border:1px solid #d6a83d88;background:linear-gradient(145deg,#2a2110,#111a29)}.plan-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.plan-heading h3{margin:0;font-size:17px}.plan-tag{font-size:10px;font-weight:900;letter-spacing:.6px;padding:5px 8px;border-radius:20px;background:#14532d;color:#bbf7d0}.premium-tag{background:#594016;color:#ffe29a}.plan-option ul{padding-left:20px;margin:10px 0;font-size:12px;line-height:1.9}.plan-premium button{margin-top:8px}
 
-compare-card{background:#0b1929;border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0}.compare-row{display:grid;grid-template-columns:1fr 42px 1fr;gap:8px;align-items:center;margin:12px 0;font-size:11px}.compare-side{min-width:0}.compare-side small{display:block;color:var(--muted);margin-bottom:5px}.compare-track{height:9px;background:#263b53;border-radius:8px;overflow:hidden}.compare-fill{height:100%;background:linear-gradient(90deg,#087b61,#10d99a);border-radius:8px}.compare-fill.away{margin-left:auto;background:linear-gradient(90deg,#38bdf8,#2563eb)}.compare-mid{text-align:center;color:var(--muted);font-weight:bold}
+.compare-card{background:#0b1929;border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0}.compare-row{display:grid;grid-template-columns:1fr 42px 1fr;gap:8px;align-items:center;margin:12px 0;font-size:11px}.compare-side{min-width:0}.compare-side small{display:block;color:var(--muted);margin-bottom:5px}.compare-track{height:9px;background:#263b53;border-radius:8px;overflow:hidden}.compare-fill{height:100%;background:linear-gradient(90deg,#087b61,#10d99a);border-radius:8px}.compare-fill.away{margin-left:auto;background:linear-gradient(90deg,#38bdf8,#2563eb)}.compare-mid{text-align:center;color:var(--muted);font-weight:bold}
 
 </style>
 </head>
 <body>
 <div class="container">
 <header><div class="logo"><img src="/static/apuesta-perfecta-logo(1).webp" alt="Escudo Apuesta Perfecta"></div><h1>APUESTA PERFECTA PRO</h1>
-<div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO · VERSIÓN 0.6.8</div><div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div></header>
+<div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO · VERSIÓN 0.6.9</div><div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div></header>
 
 
 
@@ -135,7 +135,7 @@ let cuentaActual=null;
 function solicitarPremium(){const el=document.getElementById("premiumRequestMessage");if(!el)return;el.textContent="Estamos preparando el pago seguro con TipsterPage. Por ahora no realices pagos desde esta pantalla; anunciaremos la activación cuando la integración esté lista.";el.style.color="var(--muted)";}
 function tienePremium(){return !!(cuentaActual&&(cuentaActual.is_admin===true||String(cuentaActual.plan||"").toLowerCase()==="premium"));}
 function htmlCandadoPremium(titulo="CONTENIDO PREMIUM",detalle="Desbloquea las herramientas avanzadas con el plan PREMIUM."){return `<div class="premium-lock"><div class="lock-title">🔒 ${escapar(titulo)}</div>${escapar(detalle)}<br><b>FREE:</b> puedes seguir usando el análisis básico. <b>PREMIUM:</b> acceso a todas las herramientas avanzadas.</div>`;}
-function actualizarCandados(){const libre=!tienePremium();const lj=document.getElementById("jugadoresPremiumLock"),pj=document.getElementById("jugadoresPremiumContent");if(lj)lj.classList.toggle("premium-hidden",!libre);if(pj)pj.classList.toggle("premium-disabled",libre);if(libre){document.querySelectorAll("#jugadoresPremiumContent select,#jugadoresPremiumContent button,").forEach(e=>e.disabled=true);}else{document.querySelectorAll("#jugadoresPremiumContent select,#jugadoresPremiumContent button,").forEach(e=>e.disabled=false);const s=document.getElementById("equipoJugadores");if(s)document.getElementById("btnJugadores").disabled=!s.value;}}
+function actualizarCandados(){const libre=!tienePremium();const lj=document.getElementById("jugadoresPremiumLock"),pj=document.getElementById("jugadoresPremiumContent");if(lj)lj.classList.toggle("premium-hidden",!libre);if(pj)pj.classList.toggle("premium-disabled",libre);if(libre){document.querySelectorAll("#jugadoresPremiumContent select,#jugadoresPremiumContent button").forEach(e=>e.disabled=true);}else{document.querySelectorAll("#jugadoresPremiumContent select,#jugadoresPremiumContent button").forEach(e=>e.disabled=false);const s=document.getElementById("equipoJugadores");if(s)document.getElementById("btnJugadores").disabled=!s.value;}}
 
 function escapar(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function crearSlug(n){return String(n).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
