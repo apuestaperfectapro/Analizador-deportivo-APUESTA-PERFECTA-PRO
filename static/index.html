@@ -78,7 +78,7 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
 <body>
 <div class="container">
 <header><div class="logo"><img src="/static/apuesta-perfecta-logo(1).webp" alt="Escudo Apuesta Perfecta"></div><h1>APUESTA PERFECTA PRO</h1>
-<div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO · VERSIÓN 0.6.26</div><div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div></header>
+<div class="subtitle">SISTEMA DE ANÁLISIS DEPORTIVO · VERSIÓN 0.6.28</div><div class="status" id="apiStatus">● CONEXIÓN AUTOMÁTICA SPORTAPI</div></header>
 
 
 
@@ -168,7 +168,7 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
   </div>
   <p class="note" id="adminPanelMessage" role="status"></p>
 </div>
-<div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.6.25<br>Backend esperado: versión 0.6.2<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
+<div class="card"><h2 class="section-title">ESTADO DE CONEXIÓN</h2><p id="estadoAjustes" class="note">Comprobando conexión con el servidor...</p><button onclick="comprobarServidor()">COMPROBAR SERVIDOR</button></div><div class="card"><h2 class="section-title">INFORMACIÓN</h2><p class="note">APUESTA PERFECTA PRO<br>Versión de la aplicación: 0.6.28<br>Backend esperado: versión 0.6.2<br>Fuente de datos: SportAPI<br>Los datos dependen de la cobertura de cada competición.</p><a class="telegram" href="https://t.me/apuestaperecta2" target="_blank" rel="noopener">✈️ UNIRME AL CANAL DE TELEGRAM</a></div></section>
 
 <footer>APUESTA PERFECTA PRO · ANÁLISIS ESTADÍSTICO DEPORTIVO<br>Las probabilidades son estimaciones matemáticas, no garantías.</footer></div>
 <nav class="bottom-nav" aria-label="Navegación principal"><button class="nav-btn" data-page="inicio" onclick="irPagina('inicio')"><span class="ico">🏠</span>Inicio</button><button class="nav-btn" data-page="jugadores" onclick="irPagina('jugadores')"><span class="ico">🎯</span>Jugadores</button><button class="nav-btn" data-page="combinadas" onclick="irPagina('combinadas')"><span class="ico">🧩</span>Combinadas</button><button class="nav-btn active" data-page="proximos" onclick="irPagina('proximos')"><span class="ico">📅</span>Próximos</button><button class="nav-btn" data-page="ajustes" onclick="irPagina('ajustes')"><span class="ico">⚙️</span>Ajustes</button></nav>
@@ -176,6 +176,9 @@ button{cursor:pointer;width:100%;border:0;border-radius:12px;padding:14px;backgr
 <script>
 const API="";
 let partidosDisponibles=[],partidosFecha=[],partidoSeleccionado=null,ultimoAnalisisHTML="",contadorSeleccion=2,mercadosUltimoAnalisis=[],historialAnalisisCombinada=[];
+const CACHE_FECHAS_SESION_MS=6*60*60*1000;
+const cachePartidosPorFecha=new Map();
+const solicitudesPartidosPorFecha=new Map();
 let mapaEscudos={};
 let cuentaActual=null;
 let ligaActivaId=null,ligaActivaNombre="",fechaCalendario=new Date(),partidoActivoIndex=null;
@@ -337,7 +340,43 @@ async function abrirFichaPartido(p){
   document.getElementById("fichaTabla").innerHTML='<p class="note">No se pudo cargar la clasificación.</p>';
  }
 }
-async function cargarPartidosFecha(){const out=document.getElementById("partidosLiga"),st=document.getElementById("estadoProximos"),fecha=fechaISOlocal(fechaCalendario);if(out)out.innerHTML='<p class="note">Buscando únicamente los partidos del '+fecha+'...</p>';if(st)st.textContent="Consultando partidos programados para "+fecha+"...";try{const r=await fetchConTiempo(API+"/api/fixtures/date/"+encodeURIComponent(fecha),{},30000),d=await leerJSON(r,"No se pudieron consultar los partidos de esta fecha.");if(!Array.isArray(d.matches))throw new Error("El servidor no devolvió los partidos de la fecha.");partidosFecha=d.matches.filter(p=>p&&p.home_team&&p.away_team&&fechaPartidoISO(p)===fecha);partidoActivoIndex=null;pintarPartidosLiga();if(st)st.textContent=partidosFecha.length?partidosFecha.length+" partidos programados para "+fecha+".":"No hay partidos programados para "+fecha+".";}catch(e){partidosFecha=[];pintarPartidosLiga();if(out)out.innerHTML='<div class="error">'+escapar(e.message)+'</div>';if(st)st.textContent=e.message;}}
+async function cargarPartidosFecha(){
+ const out=document.getElementById("partidosLiga"),st=document.getElementById("estadoProximos"),fecha=fechaISOlocal(fechaCalendario);
+ const sigueSiendoFechaActual=()=>fechaISOlocal(fechaCalendario)===fecha;
+ const mostrarPartidos=(lista,desdeCache=false)=>{
+  if(!sigueSiendoFechaActual())return;
+  partidosFecha=lista;partidoActivoIndex=null;pintarPartidosLiga();
+  if(st)st.textContent=lista.length?lista.length+" partidos programados para "+fecha+(desdeCache?" · caché de sesión.":"."):"No hay partidos programados para "+fecha+".";
+ };
+ const guardado=cachePartidosPorFecha.get(fecha);
+ if(guardado&&Date.now()-guardado.timestamp<CACHE_FECHAS_SESION_MS){mostrarPartidos(guardado.matches,true);return;}
+ if(guardado)cachePartidosPorFecha.delete(fecha);
+ if(out&&sigueSiendoFechaActual())out.innerHTML='<p class="note">Buscando únicamente los partidos del '+fecha+'...</p>';
+ if(st&&sigueSiendoFechaActual())st.textContent="Consultando partidos programados para "+fecha+"...";
+ try{
+  let solicitud=solicitudesPartidosPorFecha.get(fecha);
+  if(!solicitud){
+   solicitud=(async()=>{
+    const r=await fetchConTiempo(API+"/api/fixtures/date/"+encodeURIComponent(fecha),{},30000),d=await leerJSON(r,"No se pudieron consultar los partidos de esta fecha.");
+    if(!Array.isArray(d.matches))throw new Error("El servidor no devolvió los partidos de la fecha.");
+    const lista=d.matches.filter(p=>p&&p.home_team&&p.away_team&&fechaPartidoISO(p)===fecha);
+    cachePartidosPorFecha.set(fecha,{timestamp:Date.now(),matches:lista});
+    return lista;
+   })();
+   solicitudesPartidosPorFecha.set(fecha,solicitud);
+  }
+  const lista=await solicitud;
+  mostrarPartidos(lista,false);
+ }catch(e){
+  if(sigueSiendoFechaActual()){
+   partidosFecha=[];pintarPartidosLiga();
+   if(out)out.innerHTML='<div class="error">'+escapar(e.message)+'</div>';
+   if(st)st.textContent=e.message;
+  }
+ }finally{
+  if(solicitudesPartidosPorFecha.get(fecha))solicitudesPartidosPorFecha.delete(fecha);
+ }
+}
 async function cargarLigas(){const ss=[document.getElementById("liga"),document.getElementById("ligaProximos")],e=document.getElementById("estadoLigas");try{const ls=await obtenerLigasPrincipales();ss.forEach(s=>llenarSelectorLigas(s,ls));pintarLigas(ls);pintarCalendario();e.textContent="Competiciones principales: "+ls.length;document.getElementById("resumenLigas").textContent=ls.length+" competiciones principales disponibles.";document.getElementById("estadoProximos").textContent="Elige una fecha para ver sus partidos.";await cargarPartidosFecha();}catch(x){ss.forEach(s=>{if(s)s.innerHTML='<option value="">Error cargando ligas</option>';});e.textContent=x.message;document.getElementById("estadoProximos").textContent=x.message;document.getElementById("listaLigas").innerHTML='<div class="error">'+escapar(x.message)+'</div>';}}
 async function cargarClasificacion(){const id=document.getElementById("ligaProximos").value,b=document.getElementById("btnClasificacion"),out=document.getElementById("resultadoClasificacion");if(!id){out.innerHTML='<div class="error">Primero selecciona una liga.</div>';return;}b.disabled=true;b.textContent="⏳ CARGANDO...";out.innerHTML='<p class="note">Consultando clasificación...</p>';try{const r=await fetchConTiempo(API+"/api/leagues/"+encodeURIComponent(id)+"/standings",{},25000),d=await leerJSON(r);if(!Array.isArray(d.data)||!d.data.length)throw new Error("Esta competición no tiene clasificación disponible.");const filas=d.data.map(x=>{const t=x.team||{},f=Array.isArray(x.form)?x.form:[],fh=f.map(p=>{const z=String(p.result||"").toUpperCase();return ["W","D","L"].includes(z)?`<span class="${z}">${z}</span>`:"";}).join("");return `<tr><td>${escapar(x.position)}</td><td class="equipo">${escapar(t.name||"Equipo")}</td><td>${escapar(x.played)}</td><td>${escapar(x.won)}</td><td>${escapar(x.draw)}</td><td>${escapar(x.lost)}</td><td>${escapar(x.goals_for)}</td><td>${escapar(x.goals_against)}</td><td>${escapar(x.goal_difference)}</td><td class="puntos">${escapar(x.points)}</td><td><div class="forma">${fh||"—"}</div></td></tr>`;}).join("");out.innerHTML=`<div class="match-title">${escapar(d.league?.name||"Clasificación")}</div><div class="match-sub">Temporada ${escapar(d.season||"actual")} · ${d.data.length} equipos</div><div class="tabla-contenedor"><table class="tabla-clasificacion"><thead><tr><th>POS</th><th>EQUIPO</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>PTS</th><th>FORMA</th></tr></thead><tbody>${filas}</tbody></table></div>`;}catch(e){out.innerHTML=`<div class="error">${escapar(e.message)}</div>`;}finally{b.disabled=false;b.textContent="🏆 ACTUALIZAR CLASIFICACIÓN";}}
 async function cargarEquipos(id){const l=document.getElementById("local"),v=document.getElementById("visitante"),p=document.getElementById("partido"),st=document.getElementById("estadoProximos");l.disabled=v.disabled=p.disabled=true;partidoSeleccionado=null;partidoActivoIndex=null;document.getElementById("detalleProximo").textContent="";const btnClasificacion=document.getElementById("btnClasificacion");if(btnClasificacion)btnClasificacion.disabled=!id;document.getElementById("escudoLocal").innerHTML=document.getElementById("escudoVisitante").innerHTML="";if(!id){l.innerHTML=v.innerHTML='<option value="">Selecciona una liga primero</option>';p.innerHTML='<option value="">Selecciona un partido del día</option>';l.disabled=v.disabled=p.disabled=false;return;}st.textContent="Consultando equipos de la competición...";try{const r=await fetchConTiempo(API+"/api/leagues/"+encodeURIComponent(id)+"/teams",{},25000),d=await leerJSON(r);if(!Array.isArray(d.teams))throw new Error("El servidor no devolvió equipos.");registrarEscudos(d.teams);[l,v].forEach(s=>{s.innerHTML='<option value="">Selecciona un equipo</option>';d.teams.filter(t=>t&&t.name).forEach(t=>{const o=document.createElement("option");o.value=t.name;o.textContent=t.name;s.appendChild(o);});s.disabled=false;});partidosDisponibles=partidosFecha.filter(x=>String(x.league_id)===String(id));p.innerHTML='<option value="">Selecciona un partido de la fecha</option>';partidosDisponibles.forEach((x,i)=>{const o=document.createElement("option");o.value=i;o.textContent=formatoFechaPartido(x)+" | "+x.home_team+" vs "+x.away_team;p.appendChild(o);});p.disabled=false;st.textContent=d.teams.length+" equipos · "+partidosDisponibles.length+" partidos de esta fecha.";}catch(e){st.textContent=e.message;l.innerHTML=v.innerHTML='<option value="">Error cargando equipos</option>';p.innerHTML='<option value="">No disponibles</option>';l.disabled=v.disabled=p.disabled=false;}}
