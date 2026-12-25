@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.7"
+APP_VERSION = "0.6.8"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -1357,10 +1357,10 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
 # --------------------------------------------------
 
 @app.get("/api/team/{slug}/shooters")
-def analizar_remates_jugadores(slug: str, limit: int = 5, user=Depends(require_premium_user)):
+def analizar_remates_jugadores(slug: str, limit: int = 3, user=Depends(require_premium_user)):
     slug = equipo_slug_valido(slug)
-    if limit < 1 or limit > 5:
-        raise HTTPException(status_code=400, detail="El límite PREMIUM de rematadores es de 5 jugadores para controlar el consumo de API.")
+    if limit < 1 or limit > 3:
+        raise HTTPException(status_code=400, detail="El límite PREMIUM de rematadores es de 3 jugadores para controlar el consumo de API.")
     resultado = consultar_sportapi(f"/teams/slug/{slug}")
     if not resultado.get("success"):
         raise HTTPException(status_code=404, detail="No se encontró el equipo.")
@@ -1425,7 +1425,7 @@ def analizar_remates_jugadores(slug: str, limit: int = 5, user=Depends(require_p
         "success": True, "team": equipo.get("name", slug), "team_id": team_id,
         "players_consulted": jugadores_consultados, "players_with_shot_data": len(ranking),
         "ranking": ranking,
-        "message": "Ranking ordenado por promedio de remates por partido. Se utilizan los últimos 10 partidos disponibles por jugador. Los tiros al arco solo aparecen cuando SportAPI los proporciona."
+        "message": "Ranking de hasta 3 jugadores ordenado por promedio de remates por partido. Se utilizan los últimos 10 partidos disponibles por jugador. Los tiros al arco solo aparecen cuando SportAPI los proporciona."
     }
 
 
