@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.2"
+APP_VERSION = "0.6.3"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -881,65 +881,39 @@ def obtener_partidos_en_vivo():
 
 @app.get("/api/fixtures/date/{fecha}")
 def obtener_partidos_por_fecha(fecha: str):
-    """Devuelve solo partidos cuya fecha y hora corresponden al día elegido en Colombia."""
     try:
-        fecha_local = datetime.strptime(fecha, "%Y-%m-%d").date()
+        fecha_validada = datetime.strptime(fecha, "%Y-%m-%d").date().isoformat()
     except ValueError:
         raise HTTPException(status_code=400, detail="Fecha no válida. Usa el formato AAAA-MM-DD.")
-
-    # SportAPI entrega fechas en UTC. Un día colombiano puede incluir encuentros
-    # que el proveedor agrupa en la fecha UTC siguiente; por eso consultamos ambas.
-    fechas_consulta = (fecha_local.isoformat(), (fecha_local + timedelta(days=1)).isoformat())
-    reunidos = {}
-    for fecha_api in fechas_consulta:
-        result = consultar_sportapi(f"/fixtures/date/{fecha_api}", timeout=25, cache_seconds=90)
-        if not result.get("success"):
-            raise HTTPException(status_code=502, detail="SportAPI no pudo consultar los partidos de la fecha seleccionada.")
-        origen = result.get("data")
-        if isinstance(origen, dict):
-            partidos = origen.get("fixtures") or origen.get("matches") or origen.get("results") or []
-        elif isinstance(origen, list):
-            partidos = origen
-        else:
-            partidos = result.get("fixtures") or result.get("matches") or result.get("results") or []
-        for partido in partidos:
-            item = normalizar_partido_fecha(partido)
-            if not item:
-                continue
-            raw_fecha = str(item.get("datetime") or "").strip()
-            if not raw_fecha:
-                continue
-            dt = None
-            try:
-                # Una fecha sin hora ya representa el día de calendario del proveedor.
-                if len(raw_fecha) == 10 and raw_fecha[4] == "-" and raw_fecha[7] == "-":
-                    fecha_partido_local = datetime.strptime(raw_fecha, "%Y-%m-%d").date()
-                else:
-                    valor = raw_fecha.replace("Z", "+00:00")
-                    dt = datetime.fromisoformat(valor)
-                    if dt.tzinfo is None:
-                        dt = dt.replace(tzinfo=ZoneInfo("UTC"))
-                    fecha_partido_local = dt.astimezone(TIMEZONE).date()
-            except ValueError:
-                continue
-            if fecha_partido_local != fecha_local:
-                continue
-            item["datetime"] = dt.isoformat() if dt is not None else raw_fecha
-            item["date"] = item["datetime"]
-            clave = str(item.get("id") or (item.get("league_id"), item.get("home_team"), item.get("away_team"), item.get("datetime")))
-            reunidos[clave] = item
-
-    normalizados = list(reunidos.values())
+    result = consultar_sportapi(f"/fixtures/date/{fecha_validada}", timeout=25, cache_seconds=180)
+    if not result.get("success"):
+        raise HTTPException(status_code=502, detail="SportAPI no pudo consultar los partidos de la fecha seleccionada.")
+    origen = result.get("data")
+    if isinstance(origen, dict):
+        partidos = origen.get("fixtures") or origen.get("matches") or origen.get("results") or []
+    elif isinstance(origen, list):
+        partidos = origen
+    else:
+        partidos = result.get("fixtures") or result.get("matches") or result.get("results") or []
+    normalizados = []
+    for partido in partidos:
+        item = normalizar_partido_fecha(partido)
+        if item:
+            # Evita mezclar encuentros de otras fechas si el proveedor devuelve datos adicionales.
+            raw_fecha = str(item.get("datetime") or "")
+            if raw_fecha[:10] == fecha_validada:
+                normalizados.append(item)
     normalizados.sort(key=lambda x: (str(x.get("league_name") or ""), str(x.get("datetime") or "")))
-    return {"success": True, "date": fecha_local.isoformat(), "timezone": "America/Bogota",
+    return {"success": True, "date": fecha_validada, "timezone": "America/Bogota",
             "total": len(normalizados), "matches": normalizados,
-            "message": "Partidos programados para la fecha seleccionada." if normalizados else "No hay partidos programados para esta fecha."}
+            "message": "Partidos de la fecha consultados." if normalizados else "No hay partidos programados para esta fecha."}
+
 
 # --------------------------------------------------
 # ÚLTIMOS 12 PARTIDOS
 # --------------------------------------------------
 
-def obtener_ultimos_partidos(slug: str):
+def obtener_ultimos_partidos(slug: str, venue: str = None):
     slug = equipo_slug_valido(slug)
     resultado = consultar_sportapi(f"/teams/slug/{slug}")
     if not resultado.get("success"):
@@ -977,11 +951,18 @@ def obtener_ultimos_partidos(slug: str):
             pertenece = fuente_id
         if not pertenece or not partido_terminado(partido):
             continue
-        vistos.add(partido_id)
         if not home_slug and home_name == nombre:
             partido["home_slug"] = slug
+            home_slug = slug
         if not away_slug and away_name == nombre:
             partido["away_slug"] = slug
+            away_slug = slug
+        # Filtra la condición solicitada: local en casa o visitante fuera.
+        if venue == "home" and home_slug != slug and str(home_id) != str(team_id):
+            continue
+        if venue == "away" and away_slug != slug and str(away_id) != str(team_id):
+            continue
+        vistos.add(partido_id)
         combinados.append(partido)
     combinados.sort(key=lambda p: p.get("date") or p.get("datetime") or "", reverse=True)
     ultimos = combinados[:12]
@@ -997,6 +978,50 @@ def team_last12(slug: str):
         "team": resultado["team"], "matches_found": resultado["matches_found"],
         "requested_matches": 12, "matches": resultado["matches"],
         "message": "Últimos partidos terminados disponibles."
+    }
+
+
+@app.get("/api/team/{slug}/last12-venue/{venue}")
+def team_last12_venue(slug: str, venue: str):
+    venue = venue.lower().strip()
+    if venue not in ("home", "away"):
+        raise HTTPException(status_code=400, detail="La condición debe ser home o away.")
+    resultado = obtener_ultimos_partidos(slug, venue=venue)
+    partidos = resultado["matches"]
+    ganados = empatados = perdidos = 0
+    goles_favor = goles_contra = 0
+    for partido in partidos:
+        home_id = partido.get("home_id")
+        team_id = resultado.get("team_id")
+        es_local = (str(home_id) == str(team_id)) if team_id is not None else str(partido.get("home_slug", "")).lower() == slug.lower()
+        marcador = partido.get("scores") or partido.get("score") or {}
+        if isinstance(marcador, dict):
+            home_goals = marcador.get("home", marcador.get("home_score"))
+            away_goals = marcador.get("away", marcador.get("away_score"))
+        else:
+            home_goals = away_goals = None
+        try:
+            hg, ag = int(home_goals), int(away_goals)
+        except (TypeError, ValueError):
+            continue
+        gf, gc = (hg, ag) if es_local else (ag, hg)
+        goles_favor += gf
+        goles_contra += gc
+        if gf > gc:
+            ganados += 1
+        elif gf == gc:
+            empatados += 1
+        else:
+            perdidos += 1
+    total = len(partidos)
+    return {
+        "team": resultado["team"], "venue": venue,
+        "matches_found": total, "requested_matches": 12,
+        "record": {"wins": ganados, "draws": empatados, "losses": perdidos},
+        "averages": {"goals_for": round(goles_favor / total, 2) if total else 0,
+                     "goals_against": round(goles_contra / total, 2) if total else 0},
+        "matches": partidos,
+        "message": "Últimos partidos terminados como local." if venue == "home" else "Últimos partidos terminados como visitante."
     }
 
 
