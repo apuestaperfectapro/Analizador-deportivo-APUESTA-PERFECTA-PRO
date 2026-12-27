@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.14"
+APP_VERSION = "0.6.15"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -1393,6 +1393,9 @@ def team_averages12(slug: str, user=Depends(get_current_user)):
         "premium_access": premium_access,
         "stats_matches_found": partidos_con_estadisticas, "events_matches_found": 0,
         "advanced_stats_requested": len(partidos_para_estadisticas),
+        # IMPORTANTE: el frontend necesita estos dos promedios para construir
+        # el payload de /api/analyze tanto en FREE como en PREMIUM.
+        "averages": promedios,
         "message": f"Forma y goles calculados con los últimos {cantidad} partidos. Las estadísticas avanzadas PREMIUM se consultan solo en los 5 más recientes para reducir solicitudes; tarjetas rojas y asistencias por eventos no se consultan."
     }
 
