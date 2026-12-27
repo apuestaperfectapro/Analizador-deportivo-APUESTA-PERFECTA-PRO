@@ -151,9 +151,6 @@ body.auth-required .page:not(#page-acceso){display:none!important}
 
 
 <style>
-.chat-home-tile{display:block;width:100%;box-sizing:border-box;border:1px solid #d6a83d;border-radius:16px;padding:18px;margin:14px 0;background:radial-gradient(circle at 100% 0%,#d6a83d22,transparent 48%),linear-gradient(145deg,#292116,#11100e 72%,#080808);box-shadow:inset 0 1px 0 #fff2,0 5px 12px #0008,0 0 18px #d6a83d18}
-.chat-home-meta{font-size:12px;color:#d6c18a;margin:9px 0}
-.chat-home-tile button{margin-top:8px}
 .chat-card{border-color:#9b772f}
 .chat-topline{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .chat-topline .section-title{margin-bottom:5px}
@@ -223,7 +220,7 @@ body.auth-required .page:not(#page-acceso){display:none!important}
 
 <section class="page" id="page-inicio">
 <h2 class="page-heading">🏆 CENTRO DE ANÁLISIS</h2><div class="card home-hero"><div class="hero-kicker">BLACK & GOLD EDITION</div><h2 class="section-title">APUESTA PERFECTA PRO</h2><p class="note">Inteligencia deportiva, estadísticas y análisis de partidos en un solo lugar.</p><button class="hero-cta" onclick="irPagina('analizador')">📊 ABRIR ANALIZADOR DE PARTIDOS</button></div>
-<div class="card chat-home-tile"><h2 class="section-title">💬 CHAT GRUPAL DE LA COMUNIDAD</h2><p class="note">Entra al espacio de la comunidad y conversa con otros usuarios de APUESTA PERFECTA PRO.</p><div class="chat-home-meta"><span>🟢 Mensajes de texto · Comunidad en tiempo real · Acceso directo</span></div><button type="button" onclick="irPagina('chat')">💬 ABRIR CHAT GRUPAL</button></div><div class="card"><h2 class="section-title">TUS HERRAMIENTAS</h2><p class="note">Selecciona una sección para comenzar tu análisis.</p>
+<div class="card"><h2 class="section-title">💬 CHAT GRUPAL DE LA COMUNIDAD</h2><p class="note">Entra al espacio de la comunidad y conversa con otros usuarios de APUESTA PERFECTA PRO.</p><p class="note">🟢 Mensajes de texto · Comunidad en tiempo real</p><button type="button" onclick="irPagina('chat')">💬 ENTRAR AL CHAT GRUPAL</button></div><div class="card"><h2 class="section-title">TUS HERRAMIENTAS</h2><p class="note">Selecciona una sección para comenzar tu análisis.</p>
 <div class="home-tile"><b>🧩 Combinadas</b><br><span class="note">Calcula la cuota conjunta y la probabilidad estimada de tus selecciones.</span></div><div class="home-tile"><b>🛠️ Herramientas gratuitas</b><br><span class="note">Tendencias, cuotas, marcadores probables y comparación de equipos. Sin consultas adicionales a SportAPI.</span><button type="button" onclick="irPagina('herramientas')">ABRIR HERRAMIENTAS GRATUITAS</button></div><button onclick="irPagina('analizador')">📊 ANALIZAR PARTIDOS DE LAS LIGAS</button><button onclick="irPagina('proximos')">📅 VER CALENDARIO DE PARTIDOS</button></div>
 <div class="card" style="display:none"><h2 class="section-title">🌎 COMPETICIONES DISPONIBLES</h2><p class="note">Selecciona una liga desde Próximos partidos para cargar sus equipos y encuentros.</p><div id="resumenLigas" class="muted">Cargando competiciones...</div></div></section>
 
