@@ -20,7 +20,7 @@ import secrets
 import re
 
 BASE = Path(__file__).resolve().parent
-APP_VERSION = "0.6.15"
+APP_VERSION = "0.6.16"
 TIMEZONE = ZoneInfo("America/Bogota")
 COOKIE_NAME = "apuesta_session"
 SESSION_DAYS = 7
@@ -444,6 +444,145 @@ def consume_analysis(user):
             detail=f"Has alcanzado tu límite de {limit} análisis diarios del plan {plan.upper()}."
         )
     return used, limit
+
+
+
+# --------------------------------------------------
+# CHAT COMUNITARIO TEMPORAL (SIN IA NI SPORTAPI)
+# --------------------------------------------------
+CHAT_WINDOW_SECONDS = 6 * 60 * 60
+CHAT_MAX_MESSAGES = 10
+CHAT_PRESENCE_SECONDS = 75
+CHAT_JOIN_NOTICE_SECONDS = 120
+CHAT_TEXT_MAX_LENGTH = 300
+CHAT_LINK_PATTERN = re.compile(
+    r"(?i)(https?://|www\.|t\.me(?:/|\b)|telegram\.me(?:/|\b)|"
+    r"bit\.ly(?:/|\b)|tinyurl(?:\.com)?(?:/|\b)|"
+    r"(?:^|\s)[a-z0-9-]+\.(?:com|net|org|co|io|app|dev|info|biz|me|tv|gg|xyz|site|online|store|link|ly|to|pe|es|uk|us|br|mx|ar|cl|ec|ve|pa|do|gt|hn|sv|ni|cr|bo|py|uy)(?:\b|/))"
+)
+
+class ChatMessageInput(BaseModel):
+    message: str = Field(min_length=1, max_length=CHAT_TEXT_MAX_LENGTH)
+
+
+def chat_identity(user):
+    email = normalize_email(user.get("email", ""))
+    digest = hashlib.sha256(email.encode("utf-8")).hexdigest()
+    return digest[:20], "Usuario-" + digest[:4].upper()
+
+
+def chat_bucket():
+    now = int(time.time())
+    bucket = now // CHAT_WINDOW_SECONDS
+    expires_in = max(1, ((bucket + 1) * CHAT_WINDOW_SECONDS) - now)
+    return bucket, expires_in
+
+
+CHAT_PULSE_SCRIPT = """
+local active = KEYS[1]
+local joins = KEYS[2]
+local messages = KEYS[3]
+local uid = ARGV[1]
+local label = ARGV[2]
+local now = tonumber(ARGV[3])
+local presence_ttl = tonumber(ARGV[4])
+local join_ttl = tonumber(ARGV[5])
+local old = redis.call('ZSCORE', active, uid)
+redis.call('ZREMRANGEBYSCORE', active, '-inf', now - presence_ttl)
+redis.call('ZADD', active, now, uid)
+redis.call('EXPIRE', active, presence_ttl + 60)
+if (not old) or tonumber(old) < (now - presence_ttl) then
+  redis.call('ZADD', joins, now, label .. '|' .. uid)
+end
+redis.call('ZREMRANGEBYSCORE', joins, '-inf', now - join_ttl)
+redis.call('EXPIRE', joins, join_ttl + 60)
+local count = redis.call('ZCARD', active)
+local recent = redis.call('ZREVRANGE', joins, 0, 4)
+local latest = redis.call('LRANGE', messages, 0, 9)
+return {count, recent, latest}
+"""
+
+CHAT_SEND_SCRIPT = """
+local key = KEYS[1]
+local item = ARGV[1]
+local ttl = tonumber(ARGV[2])
+redis.call('LPUSH', key, item)
+redis.call('LTRIM', key, 0, 9)
+redis.call('EXPIRE', key, ttl)
+return redis.call('LRANGE', key, 0, 9)
+"""
+
+
+def chat_decode_state(raw):
+    if not isinstance(raw, list) or len(raw) < 3:
+        raise HTTPException(status_code=503, detail="No se pudo leer el estado del chat.")
+    count = int(raw[0] or 0)
+    joins_raw = raw[1] if isinstance(raw[1], list) else []
+    messages_raw = raw[2] if isinstance(raw[2], list) else []
+    joins = []
+    for item in joins_raw:
+        try:
+            label = str(item).split("|", 1)[0]
+            joins.append(label)
+        except Exception:
+            continue
+    messages = []
+    for item in messages_raw:
+        try:
+            parsed = json.loads(item)
+            if isinstance(parsed, dict):
+                messages.append(parsed)
+        except Exception:
+            continue
+    return count, joins, list(reversed(messages))
+
+
+@app.get("/api/chat/state")
+def chat_state(user=Depends(get_current_user)):
+    uid, label = chat_identity(user)
+    bucket, expires_in = chat_bucket()
+    prefix = REDIS_PREFIX + "chat:"
+    raw = redis_required([
+        "EVAL", CHAT_PULSE_SCRIPT, 3,
+        prefix + "active", prefix + "joins", prefix + "messages:" + str(bucket),
+        uid, label, int(time.time()), CHAT_PRESENCE_SECONDS, CHAT_JOIN_NOTICE_SECONDS
+    ])
+    count, joins, messages = chat_decode_state(raw)
+    return {
+        "online": count,
+        "recent_joins": joins,
+        "messages": messages,
+        "messages_kept": CHAT_MAX_MESSAGES,
+        "reset_in_seconds": expires_in,
+        "text_only": True
+    }
+
+
+@app.post("/api/chat/send")
+def chat_send(data: ChatMessageInput, user=Depends(get_current_user)):
+    message = str(data.message or "").strip()
+    if not message:
+        raise HTTPException(status_code=422, detail="Escribe un mensaje antes de enviarlo.")
+    if len(message) > CHAT_TEXT_MAX_LENGTH:
+        raise HTTPException(status_code=422, detail=f"El mensaje no puede superar {CHAT_TEXT_MAX_LENGTH} caracteres.")
+    if CHAT_LINK_PATTERN.search(message):
+        raise HTTPException(status_code=400, detail="El chat solo permite texto. No se permiten enlaces ni páginas web.")
+    if any(ord(ch) < 32 and ch not in "\n\t" for ch in message):
+        raise HTTPException(status_code=400, detail="El mensaje contiene caracteres no permitidos.")
+    uid, label = chat_identity(user)
+    bucket, expires_in = chat_bucket()
+    item = {
+        "id": secrets.token_hex(8),
+        "user": label,
+        "message": message,
+        "timestamp": int(time.time())
+    }
+    redis_required([
+        "EVAL", CHAT_SEND_SCRIPT, 1,
+        REDIS_PREFIX + "chat:messages:" + str(bucket),
+        json.dumps(item, ensure_ascii=False), expires_in
+    ])
+    return {"sent": True, "message": item, "messages_kept": CHAT_MAX_MESSAGES}
 
 
 @app.post("/api/auth/register")
