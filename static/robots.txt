@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://analizador-deportivo-apuesta-perfecta-pro.onrender.com/sitemap.xml
+Sitemap: https://analizador-deportivo-apuesta-perfecta-pro.onrender.com/static/sitemap.xml
